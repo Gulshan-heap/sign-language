@@ -218,11 +218,30 @@ if not (HERE / "slr").exists():
 ROOT, WORK = HERE, HERE / "work"
 sys.path.insert(0, str(ROOT)); os.environ["PYTHONPATH"] = str(ROOT)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "remotezip"], check=False)
-try:                                                # Kaggle's image normally ships MediaPipe; only install if missing
-    import mediapipe
-except ImportError:
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "mediapipe==0.10.21"], check=False)
-print("project:", ROOT, "| GPU:", __import__("torch").cuda.is_available())
+
+
+def mediapipe_works():
+    """Run one real frame through our tracker: proves MediaPipe imports AND its models load, before any download."""
+    try:
+        import numpy as np
+        from slr.landmarks import FrameTracker
+        FrameTracker()(np.zeros((240, 320, 3), np.uint8))
+        return True
+    except Exception as e:
+        print("MediaPipe check failed:", repr(e)[:300])
+        return False
+
+
+if not mediapipe_works():
+    # newest 0.10.x that has a wheel for this Python (an exact pin can fail silently on a newer Kaggle Python)
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "mediapipe<0.11"], capture_output=True, text=True)
+    print(r.stdout[-1500:], r.stderr[-1500:])
+    import importlib
+    importlib.invalidate_caches()
+    if not mediapipe_works():
+        raise SystemExit("MediaPipe is not working - stopping before any download (see the messages above)")
+print("MediaPipe", __import__("mediapipe").__version__, "OK | Python", sys.version.split()[0],
+      "| GPU:", __import__("torch").cuda.is_available())
 '''),
     ("markdown", "## 1. Keypoints for all 263 signs (the long part)"),
     ("code", '''
