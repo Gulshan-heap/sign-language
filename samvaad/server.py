@@ -336,8 +336,23 @@ if __name__ == "__main__":
                     help="share over the Internet through a free Cloudflare tunnel, protected by an access key")
     a = ap.parse_args()
     sign_state = "on" if SIGN["ok"] else "off"
+
+    def free_port(want: int) -> int:
+        """First free port from `want` upward (e.g. when another SAMVAAD window already uses 8000)."""
+        import socket
+        for p in range(want, want + 20):
+            with socket.socket() as s:
+                try:
+                    s.bind(("127.0.0.1", p))
+                    if p != want:
+                        print(f"port {want} is busy (another server running?) -> using port {p}")
+                    return p
+                except OSError:
+                    continue
+        raise SystemExit(f"no free port between {want} and {want + 19}")
+
     if a.public:
-        port, key = a.port or 8000, public.new_key()
+        port, key = free_port(a.port or 8000), public.new_key()
         NET.update(url=f"http://localhost:{port}", share=None, public=True)
 
         def got_url(u):
@@ -351,14 +366,14 @@ if __name__ == "__main__":
         finally:
             tunnel.terminate()
     elif a.lan:
-        ip, port = lan_ip(), a.port or 8443
+        ip, port = lan_ip(), free_port(a.port or 8443)
         crt, key = self_signed_cert(ip)
         NET.update(url=f"https://{ip}:{port}", lan=True, share=f"https://{ip}:{port}")
         print(f"SAMVAAD on {NET['url']}  (phones on the same Wi-Fi; accept the certificate warning once)"
               f"  | this laptop: https://localhost:{port}  | sign language: {sign_state}")
         uvicorn.run(app, host="0.0.0.0", port=port, ssl_certfile=crt, ssl_keyfile=key, log_level="warning")
     else:
-        port = a.port or 8000
+        port = free_port(a.port or 8000)
         NET.update(url=f"http://localhost:{port}", lan=False)
         print(f"SAMVAAD on {NET['url']}  (sign language: {sign_state}; use --lan for phones)")
         uvicorn.run(app, host=a.host, port=port, log_level="warning")

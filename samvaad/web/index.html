@@ -30,8 +30,9 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
 .tab{display:none} .tab.on{display:block;animation:fade .2s}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
 .card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:16px}
-.grid{display:grid;gap:16px} .two{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
-@media(max-width:920px){.two{grid-template-columns:1fr}}
+/* minmax(0,1fr) instead of 1fr: lets columns shrink below their content's width, so nothing overflows on phones */
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px} .two{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media(max-width:920px){.two{grid-template-columns:minmax(0,1fr)}}
 h2{font-size:15px;margin:0 0 10px;font-weight:600} .mut{color:var(--mut)} .small{font-size:12.5px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 select,input[type=text],button.btn{background:var(--bg2);color:var(--fg);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px}
@@ -106,7 +107,38 @@ video.cam{width:100%;border-radius:10px;background:#000;transform:scaleX(-1);dis
 table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left} th{color:var(--mut);font-weight:500}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .kpi{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px} .kpi b{font-size:23px;display:block} .kpi span{color:var(--mut);font-size:12px}
-.figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px} .figs img{width:100%;border-radius:10px;background:#fff}
+/* figures: every chart gets the same frame (equal width AND height), image scaled to fit inside it */
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fig{margin:0;display:flex;flex-direction:column;gap:6px;cursor:zoom-in}
+.fig .frame{aspect-ratio:16/10;background:#fff;border-radius:10px;padding:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.fig img{width:100%;height:100%;object-fit:contain;display:block}
+.fig figcaption{font-size:12.5px;color:var(--mut);text-align:center}
+#zoom{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+#zoom.show{display:flex} #zoom img{max-width:100%;max-height:100%;background:#fff;border-radius:10px}
+/* nav labels: full on desktop, short under the icon on phones */
+nav .short{display:none} nav .ic{margin-right:6px}
+@media(max-width:720px){
+  /* backdrop-filter on the header would make the fixed tab bar position itself inside the header -> disable it */
+  header{backdrop-filter:none;background:rgba(12,15,29,.97)}
+  html,body{overflow-x:hidden}
+  .hwrap{padding:8px 12px;gap:8px} .logo{font-size:17px} .logo small{display:none} .logo i{width:30px;height:30px;font-size:16px}
+  .status{margin-left:auto}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:0;
+      background:rgba(17,21,42,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line2);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;font-size:11.5px;color:var(--mut)}
+  nav button .ic{font-size:21px;margin:0} nav .long{display:none} nav .short{display:block}
+  nav button.on{background:var(--card2);color:var(--fg);box-shadow:inset 0 -2px 0 var(--acc)}
+  main{padding:14px 12px 96px}
+  .figs{grid-template-columns:1fr}
+  .card{padding:14px} .mic{width:84px;height:84px;font-size:30px}
+  .langbar{grid-template-columns:1fr 40px 1fr;gap:6px} .langbar select{font-size:15px;padding:10px 8px} .swap{width:40px;height:40px}
+  .toggles{gap:10px 14px} .typed{flex-wrap:nowrap} .typed input{min-width:0}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .lane{gap:6px} .box{min-width:0;flex:1 1 40%}
+  .row{min-width:0} h2{font-size:15px}
+  .share{flex-direction:column;align-items:stretch;text-align:center} .share img{margin:0 auto} .linkbox{min-width:0}
+  .bubble{max-width:92%} iframe{height:1400px}
+  #toast{bottom:84px}
+}
 /* toast */
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line2);color:var(--fg);
   padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px #0008;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw}
@@ -117,11 +149,11 @@ table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1p
 <header><div class="hwrap">
   <div class="logo"><i>🗣</i><div>SAMVAAD<small>speech & sign translation · 11 languages</small></div></div>
   <nav>
-    <button data-tab="speech" class="on">🎙 Speech</button>
-    <button data-tab="sign">🤟 Sign → Speech</button>
-    <button data-tab="s2s">✋ Speech → Sign</button>
-    <button data-tab="room">👥 Room</button>
-    <button data-tab="results">📊 Results</button>
+    <button data-tab="speech" class="on"><span class="ic">🎙</span><span class="long">Speech</span><span class="short">Speech</span></button>
+    <button data-tab="sign"><span class="ic">🤟</span><span class="long">Sign → Speech</span><span class="short">Sign</span></button>
+    <button data-tab="s2s"><span class="ic">✋</span><span class="long">Speech → Sign</span><span class="short">To sign</span></button>
+    <button data-tab="room"><span class="ic">👥</span><span class="long">Room</span><span class="short">Room</span></button>
+    <button data-tab="results"><span class="ic">📊</span><span class="long">Results</span><span class="short">Results</span></button>
   </nav>
   <span class="status"><span class="dot" id="dot"></span><span id="stxt">connecting…</span></span>
 </div></header>
@@ -298,6 +330,7 @@ table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1p
 </section>
 </main>
 <div id="toast"></div>
+<div id="zoom" title="Click to close"><img id="zoomImg" alt="figure"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -344,6 +377,7 @@ async function init(){
   netHint();
   const q = new URLSearchParams(location.search);
   if (q.get('room')) { $('rCode').value = q.get('room').toUpperCase(); showTab('room'); }
+  else if ($('tab-' + location.hash.slice(1))) showTab(location.hash.slice(1));     // deep link, e.g. /#results
   connect();
 }
 function netHint(){
@@ -664,9 +698,16 @@ async function loadStats(){
     k(s.median_ms.mt_ms, 'median translation ms') + k(s.median_ms.tts_ttfb_ms, 'median first TTS chunk ms') + k(s.median_ms.first_audio_ms, 'median time to first audio ms');
   const P = Object.entries(s.pairs);
   $('pairs').innerHTML = P.length ? '<tr><th>Direction</th><th>Requests</th><th>Median latency (ms)</th></tr>' + P.map(([p, v]) => `<tr><td>${p}</td><td>${v.n}</td><td>${v.median_ms}</td></tr>`).join('') : '';
-  $('figs').innerHTML = s.figures.length ? s.figures.map(f => `<figure style="margin:0"><img src="/figures/${f}" alt="${f}"><figcaption class="small mut">${f}</figcaption></figure>`).join('')
+  const title = f => (FIG_TITLES[f.replace('.png', '')] || f.replace('.png', '').replace(/_/g, ' '));
+  $('figs').innerHTML = s.figures.length ? s.figures.map(f => `<figure class="fig" data-src="/figures/${f}"><div class="frame"><img src="/figures/${f}" alt="${esc(title(f))}" loading="lazy"></div><figcaption>${esc(title(f))}</figcaption></figure>`).join('')
     : '<span class="small mut">No figures yet – run the benchmarks and make_report.</span>';
+  $('figs').querySelectorAll('.fig').forEach(el => el.onclick = () => { $('zoomImg').src = el.dataset.src; $('zoom').classList.add('show'); });
 }
+const FIG_TITLES = {e1_latency_stacked:'E1 · Where the time goes (per stage)', e2_asr_wer:'E2 · Speech recognition error by language',
+  e2b_asr_provider_comparison:'E2b · ASR providers compared', e3_mt_chrf:'E3 · Translation quality (chrF++)',
+  e4_tts_roundtrip:'E4 · Speech synthesis intelligibility', e5_end_to_end_chrf:'E5 · End-to-end quality',
+  e6_noise_wer:'E6 · Robustness to noise', e7_vad_tradeoff:'E7 · End-of-speech trade-off', e9_concurrency:'E9 · Latency vs. users'};
+$('zoom').onclick = () => $('zoom').classList.remove('show');
 $('refresh').onclick = loadStats;
 init().catch(e => status('Server not reachable'));
 </script>
