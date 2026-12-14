@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 work/
 pi/*.pem
+
+# SAMVAAD
+samvaad/.env
+samvaad/results/data/
+samvaad/results/live_log.jsonl

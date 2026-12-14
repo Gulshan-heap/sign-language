@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAMVAAD – Live Speech Translation</title>
+<style>
+  :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--fg:#e8ebf7;--mut:#8a93b8;--acc:#f5922b;--ok:#2bb38a;--bad:#e5534b;
+        --c-end:#6b74a8;--c-asr:#5b8def;--c-mt:#f5922b;--c-tts:#2bb38a}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+  h1{margin:0;font-size:20px} h1 b{color:var(--acc)} .sub{color:var(--mut);font-size:13px}
+  main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+  select,input[type=text],button{background:#10142a;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+  button{cursor:pointer} button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:600}
+  button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+  .chk{flex-direction:row;align-items:center;gap:6px;color:var(--fg);font-size:13px}
+  #status{margin-left:auto;font-size:13px;color:var(--mut)} .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}
+  .dot.on{background:var(--ok)} .dot.speech{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+  #log{display:grid;gap:10px} .msg{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#12162b}
+  .msg .t{font-size:12px;color:var(--mut)} .msg .src{color:var(--mut)} .msg .tgt{font-size:18px;margin:2px 0 6px}
+  .msg.err{border-color:var(--bad)} .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#0c0f20;margin-top:4px}
+  .bar i{display:block;height:100%} .legend{font-size:12px;color:var(--mut);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap}
+  .legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:currentColor}
+  .badge{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--mut);margin-left:6px}
+  input[type=range]{accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>SAMVAAD</b> · live speech translation</h1>
+  <span class="sub">mic → VAD → ASR → translation → TTS, every stage timed</span>
+  <span id="status"><span class="dot" id="dot"></span><span id="stxt">connecting…</span></span>
+</header>
+<main>
+  <section class="card">
+    <div class="row">
+      <label>I speak<select id="src"></select></label>
+      <button id="swap" title="swap languages">⇄</button>
+      <label>Translate to<select id="tgt"></select></label>
+      <label class="chk"><input type="checkbox" id="autoswap"> conversation mode (swap after each turn)</label>
+      <label class="chk"><input type="checkbox" id="speak" checked> speak translation</label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>ASR<select id="asr"></select></label>
+      <label>Translation<select id="mt"></select></label>
+      <label>TTS<select id="tts"></select></label>
+      <label>End-of-speech silence: <span id="silv">600</span> ms<input type="range" id="sil" min="300" max="1500" step="100" value="600"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <button id="mic" class="primary">🎙 Start microphone</button>
+      <input type="text" id="typed" placeholder="…or type text and press Enter" style="flex:1;min-width:220px">
+      <button id="exp">Export CSV</button>
+      <button id="clr">Clear</button>
+    </div>
+    <div class="legend" style="margin-top:8px">
+      <span style="color:var(--c-end)">end-of-speech wait</span><span style="color:var(--c-asr)">ASR</span>
+      <span style="color:var(--c-mt)">translation</span><span style="color:var(--c-tts)">TTS</span>
+    </div>
+  </section>
+
+  <section id="log"></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let LANGS = {}, ws = null, ctx = null, stream = null, node = null, micOn = false;
+let muted = false, playing = 0, rows = [];
+
+function fill(sel, items, val){ sel.innerHTML = items.map(([v,t])=>`<option value="${v}">${t}</option>`).join(''); if(val) sel.value = val; }
+
+async function init(){
+  const j = await (await fetch('/api/languages')).json();
+  LANGS = j.languages;
+  const L = Object.entries(LANGS).map(([k,v])=>[k, v.name]);
+  fill($('src'), [['auto','Auto-detect'], ...L], 'en');
+  fill($('tgt'), [...L, ['ALL','All languages (broadcast)']], 'hi');
+  fill($('asr'), j.providers.asr.map(x=>[x,x]), j.defaults.asr);
+  fill($('mt'),  j.providers.mt.map(x=>[x,x]),  j.defaults.mt);
+  fill($('tts'), j.providers.tts.map(x=>[x,x]), j.defaults.tts);
+  connect();
+}
+
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen  = () => { setStatus('connected', 'on'); sendCfg(); };
+  ws.onclose = () => { setStatus('disconnected – retrying', ''); setTimeout(connect, 1500); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'vad') { setStatus('processing speech…', 'speech'); }
+    if (m.type === 'result') { addResult(m); setStatus(micOn ? 'listening' : 'connected', 'on'); }
+  };
+}
+function setStatus(t, cls){ $('stxt').textContent = t; $('dot').className = 'dot ' + cls; }
+
+function targets(){ const t = $('tgt').value; if (t !== 'ALL') return t; const s = $('src').value;
+  return Object.keys(LANGS).filter(k => k !== s); }
+function cfg(){ return {cmd:'config', src:$('src').value, tgt:targets(), asr:$('asr').value, mt:$('mt').value,
+                        tts:$('tts').value, speak:$('speak').checked, min_silence_ms:+$('sil').value}; }
+function sendCfg(){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(cfg())); }
+['src','tgt','asr','mt','tts','speak'].forEach(i => $(i).addEventListener('change', sendCfg));
+$('sil').addEventListener('input', () => { $('silv').textContent = $('sil').value; sendCfg(); });
+$('swap').onclick = () => { const s = $('src').value, t = $('tgt').value;
+  if (s === 'auto' || t === 'ALL') return; $('src').value = t; $('tgt').value = s; sendCfg(); };
+
+// ---- microphone: AudioWorklet -> 16 kHz int16 -> WebSocket (muted while translated speech plays) ----
+const WORKLET = `class P extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}
+registerProcessor('p',P)`;
+async function startMic(){
+  stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}});
+  ctx = new AudioContext({sampleRate:16000});
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type:'application/javascript'})));
+  node = new AudioWorkletNode(ctx, 'p');
+  let acc = [], n = 0;
+  node.port.onmessage = e => {
+    if (muted || !ws || ws.readyState !== 1) return;
+    let x = e.data;
+    if (ctx.sampleRate !== 16000) x = resample(x, ctx.sampleRate, 16000);
+    acc.push(x); n += x.length;
+    if (n >= 1600) {                       // ~100 ms per frame
+      const f = new Float32Array(n); let o = 0; for (const a of acc){ f.set(a, o); o += a.length; }
+      acc = []; n = 0;
+      const i16 = new Int16Array(f.length);
+      for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i])) * 32767;
+      ws.send(i16.buffer);
+    }
+  };
+  ctx.createMediaStreamSource(stream).connect(node);
+  micOn = true; $('mic').textContent = '⏹ Stop microphone'; $('mic').classList.add('rec'); setStatus('listening', 'on');
+}
+function resample(x, a, b){ const n = Math.round(x.length*b/a), y = new Float32Array(n);
+  for (let i = 0; i < n; i++){ const p = i*a/b, k = Math.floor(p), f = p-k; y[i] = x[k]*(1-f) + (x[Math.min(k+1, x.length-1)])*f; } return y; }
+function stopMic(){ micOn = false; stream && stream.getTracks().forEach(t => t.stop()); ctx && ctx.close();
+  $('mic').textContent = '🎙 Start microphone'; $('mic').classList.remove('rec'); setStatus('connected', 'on'); }
+$('mic').onclick = () => micOn ? stopMic() : startMic().catch(e => alert('Microphone error: ' + e.message));
+
+// ---- typed text ----
+$('typed').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter' || !$('typed').value.trim()) return;
+  const text = $('typed').value.trim(); $('typed').value = '';
+  const src = $('src').value === 'auto' ? 'en' : $('src').value;
+  for (const tgt of [].concat(targets())) {
+    const r = await (await fetch('/api/translate_text', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, src, tgt, mt:$('mt').value, tts:$('tts').value, speak:$('speak').checked})})).json();
+    r.typed = true; addResult(r);
+  }
+});
+
+// ---- results ----
+function esc(s){ return (s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function bar(t){
+  const parts = [['endpoint_ms','--c-end'],['asr_ms','--c-asr'],['mt_ms','--c-mt'],['tts_ms','--c-tts']];
+  const tot = parts.reduce((s,[k]) => s + (t[k]||0), 0) || 1;
+  return `<div class="bar">${parts.map(([k,c]) => `<i style="width:${(t[k]||0)/tot*100}%;background:var(${c})"></i>`).join('')}</div>
+   <div class="legend"><span style="color:var(--c-end)">wait ${t.endpoint_ms??0} ms</span><span style="color:var(--c-asr)">ASR ${t.asr_ms??'–'} ms</span>
+   <span style="color:var(--c-mt)">MT ${t.mt_ms??'–'} ms</span><span style="color:var(--c-tts)">TTS ${t.tts_ms??'–'} ms (first byte ${t.tts_ttfb_ms??'–'})</span>
+   <b style="color:var(--fg)">end-to-end ${t.e2e_ms ?? t.total_ms} ms</b></div>`;
+}
+function name(c){ return LANGS[c] ? LANGS[c].name : c; }
+function addResult(m){
+  const outs = m.outputs || [m];
+  const card = document.createElement('div'); card.className = 'msg' + (m.error ? ' err' : '');
+  const t = m.timings || {};
+  card.innerHTML = `<div class="t">${new Date().toLocaleTimeString()} · ${name(m.src)} → ${outs.map(o => name(o.tgt)).join(', ')}
+      <span class="badge">${m.asr||'typed'}</span><span class="badge">${m.mt}</span><span class="badge">${m.tts}</span></div>
+    <div class="src">${esc(m.src_text)}</div>
+    ${outs.map(o => `<div class="tgt">${name(o.tgt)}: ${esc(o.tgt_text)}${o.error ? ` <span style="color:var(--bad)">(${esc(o.error)})</span>`:''}</div>`).join('')}
+    ${m.error ? `<div style="color:var(--bad)">${esc(m.error)}</div>` : ''}${bar(t)}`;
+  $('log').prepend(card);
+  rows.push({time:new Date().toISOString(), src:m.src, tgt:outs.map(o=>o.tgt).join('|'), src_text:m.src_text,
+    tgt_text:outs.map(o=>o.tgt_text).join(' | '), asr:m.asr||'', mt:m.mt, tts:m.tts, audio_s:m.audio_s||'', ...t});
+  outs.forEach(o => o.audio_b64 && enqueueAudio(o.audio_b64, o.audio_mime));
+  if (!m.typed && !m.error && $('autoswap').checked && $('tgt').value !== 'ALL' && $('src').value !== 'auto') $('swap').click();
+}
+
+// ---- playback queue; mic is muted while it plays so the translation is not re-recognised ----
+const q = []; let busy = false;
+function enqueueAudio(b64, mime){ q.push([b64, mime]); if (!busy) next(); }
+function next(){
+  if (!q.length){ busy = false; setTimeout(() => { muted = false; ws && ws.readyState === 1 && ws.send(JSON.stringify({cmd:'reset'})); }, 350); return; }
+  busy = true; muted = true;
+  const [b, mime] = q.shift();
+  const a = new Audio('data:' + mime + ';base64,' + b);
+  a.onended = a.onerror = next; a.play().catch(next);
+}
+
+$('clr').onclick = () => { $('log').innerHTML = ''; rows = []; };
+$('exp').onclick = () => {
+  if (!rows.length) return;
+  const keys = [...new Set(rows.flatMap(Object.keys))];
+  const csv = [keys.join(','), ...rows.map(r => keys.map(k => JSON.stringify(r[k] ?? '')).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv], {type:'text/csv'}));
+  a.download = 'samvaad_session.csv'; a.click();
+};
+init();
+</script>
+</body>
+</html>

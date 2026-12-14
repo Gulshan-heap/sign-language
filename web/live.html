@@ -97,7 +97,12 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;paddi
    <button id="spaceBtn" style="display:none">Space</button>
    <button id="undo">Undo</button><button id="clear">Clear</button><button id="copy">Copy</button>
    <button id="speak">&#128266; Speak</button><label class="mut"><input type="checkbox" id="auto"> speak each new word</label>
+   <select id="tl" title="Translate the sentence and speak it with the SAMVAAD server (python samvaad/server.py)">
+    <option value="">browser voice (English)</option><option value="hi">Hindi</option><option value="pa">Punjabi</option>
+    <option value="bn">Bengali</option><option value="ta">Tamil</option><option value="te">Telugu</option><option value="mr">Marathi</option>
+   </select>
   </div>
+  <div id="trans" class="mut" style="margin-top:6px"></div>
  </section>
 
  <section class="card">
@@ -278,7 +283,20 @@ $("clear").onclick=()=>{text="";paint()};
 $("spaceBtn").onclick=()=>{if(text&&!text.endsWith(" ")){text+=" ";paint()}};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(text);$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy",1200)}catch(e){}};
 function say(t){if(!t||!("speechSynthesis" in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}
-$("speak").onclick=()=>say(text);
+/* Speak via SAMVAAD: translate the (English) sentence into the chosen language and play cloud TTS.
+   Falls back to the browser voice if the SAMVAAD server (samvaad/server.py, default port 8000) is not running. */
+const SAMVAAD=localStorage.getItem("samvaad_url")||"http://localhost:8000";
+async function sayTranslated(){
+  const t=text.trim(),tl=$("tl").value;if(!t)return;
+  try{
+    const r=await(await fetch(SAMVAAD+"/api/translate_text",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:t,src:"en",tgt:tl})})).json();
+    if(r.error)throw new Error(r.error);
+    $("trans").textContent=r.tgt_text+"  ("+(r.timings.total_ms||"?")+" ms)";
+    if(r.audio_b64)new Audio("data:"+r.audio_mime+";base64,"+r.audio_b64).play();
+  }catch(e){$("trans").textContent="SAMVAAD unavailable ("+e.message+") - using the browser voice";say(t)}
+}
+$("speak").onclick=()=>$("tl").value?sayTranslated():say(text);
 function addHist(label,p,added){
   $("histEmpty").style.display="none";const tr=document.createElement("tr");
   tr.innerHTML=`<td class="mut">${new Date().toLocaleTimeString()}</td><td><b>${label}</b></td><td>${Math.round(p*100)}%</td><td class="${added?"ok":"mut"}">${added?"added":"unsure"}</td>`;

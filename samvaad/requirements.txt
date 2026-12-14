@@ -1,0 +1,18 @@
+# SAMVAAD online speech-translation pipeline (separate from the root Render requirements.txt)
+fastapi
+uvicorn[standard]
+websockets
+httpx
+python-dotenv
+numpy
+onnxruntime
+edge-tts
+deep-translator
+soundfile
+# benchmarking
+jiwer
+sacrebleu
+matplotlib
+pandas
+datasets
+tabulate
