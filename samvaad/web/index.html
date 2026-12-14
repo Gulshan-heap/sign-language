@@ -86,6 +86,8 @@ canvas.signs{width:100%;aspect-ratio:4/3;background:#080a16;border:1px solid var
 .chip{font-size:12.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mut);cursor:pointer;background:var(--bg2);user-select:none}
 .chip:hover{border-color:var(--sign)} .chip.rec{border-color:#2bc48a88;color:var(--fg)} .chip.rec::before{content:"✓ ";color:var(--ok)}
 .chip.sel{background:var(--sign);border-color:var(--sign);color:#fff}
+.chip.ds{border-color:#5b8def88;color:var(--fg)} .chip.ds::before{content:"● ";color:var(--c-asr)}
+.legend2{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:-4px 0 8px} .legend2 b{font-weight:400}
 .recbox{margin-top:12px;border-top:1px dashed var(--line2);padding-top:12px}
 video.cam{width:100%;border-radius:10px;background:#000;transform:scaleX(-1);display:none}
 .count{font-size:42px;font-weight:700;text-align:center;color:var(--acc2);min-height:10px}
@@ -200,7 +202,7 @@ nav .short{display:none} nav .ic{margin-right:6px}
       <div class="feed" id="log"><div class="empty" id="emptyLog">Translations appear here. Speak, or type a sentence above.</div></div>
     </div>
     <aside class="card" id="miniSign" style="position:sticky;top:76px;display:none">
-      <h2>Sign language</h2>
+      <h2>Sign language <span class="small mut" id="miniLang">(ISL)</span></h2>
       <canvas class="signs" id="cvMini" width="480" height="360"></canvas>
       <div class="signcap" id="capMini"></div>
       <p class="small mut">Recorded ISL signs for the words you say. Record missing ones in <a href="#" data-go="s2s">Speech → Sign</a>.</p>
@@ -234,18 +236,22 @@ nav .short{display:none} nav .ic{margin-right:6px}
     <section class="card">
       <h2>Speech / text → sign language</h2>
       <div class="row">
-        <select id="s2sLang" style="width:150px"></select>
+        <select id="signLang" style="width:190px" title="Sign language">
+          <option value="isl">🇮🇳 Indian Sign Language</option><option value="asl">🇺🇸 American Sign Language</option></select>
+        <select id="s2sLang" style="width:150px" title="Language of the text"></select>
         <input type="text" id="s2sText" placeholder="e.g. hello, thank you, good morning teacher" style="flex:1;min-width:200px" dir="auto">
         <button class="btn primary" id="s2sGo">Show signs</button>
       </div>
-      <p class="small mut" id="s2sInfo">Any language is converted to English (the sign vocabulary is English words); each known word is shown as its recorded ISL sign.</p>
+      <p class="small mut" id="s2sInfo">Any language is converted to English (the sign vocabulary is English words); each known word is shown as a sign.
+        ISL clips come from the INCLUDE dataset (CC BY 4.0), ASL clips from Google's Isolated Sign Language dataset, or from your own recordings.</p>
       <canvas class="signs" id="cvBig" width="640" height="480"></canvas>
       <div class="signcap" id="capBig"></div>
     </section>
     <section class="card">
-      <h2>Sign library</h2>
+      <h2>Sign library <span class="small mut" id="libLang"></span></h2>
       <div class="small mut" id="libCount"></div>
       <div class="progress"><i id="libBar" style="width:0"></i></div>
+      <div class="legend2"><span><b style="color:var(--ok)">✓</b> recorded by you</span><span><b style="color:var(--c-asr)">●</b> from dataset</span><span>grey = missing</span></div>
       <div class="chips" id="lib"></div>
       <div class="recbox">
         <h2 style="margin-bottom:6px">Record a sign</h2>
@@ -575,10 +581,10 @@ class SignPlayer {
     if (!this.q.length){ this.busy = false; return; }
     this.busy = true; const s = this.q.shift();
     if (!s.frames || !s.frames.length){
-      const note = s.label ? 'sign not recorded yet' : 'not in the sign vocabulary';
+      const note = s.label ? 'no clip for this sign yet' : `not in the ${$('signLang').value.toUpperCase()} vocabulary`;
       this.cap.innerHTML = `${esc(s.word)}<small>${note}</small>`; this.card(s.word, note); return setTimeout(() => this.step(), 800);
     }
-    this.cap.innerHTML = `${esc(s.word)}<small>ISL sign “${esc(s.label)}”</small>`;
+    this.cap.innerHTML = `${esc(s.word)}<small>${$('signLang').value.toUpperCase()} sign “${esc(s.label)}”${s.source === 'dataset' ? ' · dataset' : s.source === 'recorded' ? ' · recorded by you' : ''}</small>`;
     let i = 0; const tick = () => { if (i >= s.frames.length) return setTimeout(() => this.step(), 250); this.draw(s.frames[i++]); setTimeout(tick, 1000 / 12); }; tick();
   }
 }
@@ -586,26 +592,29 @@ const miniPlayer = new SignPlayer($('cvMini'), $('capMini')), bigPlayer = new Si
 async function signsFor(m){
   const en = (m.outputs || [m]).find(o => o.tgt === 'en');
   const [text, lang] = m.src === 'en' ? [m.src_text, 'en'] : en ? [en.tgt_text, 'en'] : [m.src_text, m.src];
-  const r = await api('/api/to_signs', {text, lang}); miniPlayer.play(r.signs || []);
+  const r = await api('/api/to_signs', {text, lang, sign_lang:$('signLang').value}); miniPlayer.play(r.signs || []);
 }
 $('s2sGo').onclick = async () => { const t = $('s2sText').value.trim(); if (!t) return;
-  const r = await api('/api/to_signs', {text:t, lang:$('s2sLang').value});
+  const r = await api('/api/to_signs', {text:t, lang:$('s2sLang').value, sign_lang:$('signLang').value});
   $('s2sInfo').innerHTML = r.error ? `<span style="color:var(--bad)">${esc(r.error)}</span>`
-    : `English: “${esc(r.english)}” · ${r.matched} of ${r.signs.length} words are in the sign vocabulary · ${r.animated} recorded`;
+    : `English: “${esc(r.english)}” · ${r.matched} of ${r.signs.length} words are in the ${$('signLang').value.toUpperCase()} vocabulary · ${r.animated} animated`;
   bigPlayer.play(r.signs || []); };
 $('s2sText').onkeydown = e => { if (e.key === 'Enter') $('s2sGo').click(); };
 
 // ---------------- sign library + recorder ----------------
 let recWord = null, camStream = null;
+$('signLang').onchange = () => { recWord = null; $('recWord').textContent = 'No word selected'; $('recBtn').disabled = true; loadLibrary(); };
 async function loadLibrary(){
-  const s = await api('/api/signlib');
-  $('libCount').textContent = `${s.recorded} of ${s.total} words recorded`;
+  const s = await api('/api/signlib?lang=' + $('signLang').value);
+  const own = s.labels.filter(l => l.source === 'recorded').length;
+  $('libLang').textContent = '· ' + s.name; $('miniLang').textContent = '(' + s.lang.toUpperCase() + ')';
+  $('libCount').textContent = `${s.recorded} of ${s.total} words available (${own} recorded by you, ${s.recorded - own} from the dataset)`;
   $('libBar').style.width = (100 * s.recorded / s.total) + '%';
-  $('lib').innerHTML = s.labels.map(l => `<span class="chip ${l.count ? 'rec' : ''} ${l.label === recWord ? 'sel' : ''}" data-l="${l.label}">${l.label}</span>`).join('');
+  $('lib').innerHTML = s.labels.map(l => `<span class="chip ${l.source === 'recorded' ? 'rec' : l.source === 'dataset' ? 'ds' : ''} ${l.label === recWord ? 'sel' : ''}" data-has="${l.count}" data-l="${l.label}">${l.label}</span>`).join('');
   $('lib').querySelectorAll('.chip').forEach(c => c.onclick = async () => {
     recWord = c.dataset.l; $('lib').querySelectorAll('.chip').forEach(x => x.classList.toggle('sel', x === c));
     $('recWord').textContent = 'Selected: ' + recWord; $('recBtn').disabled = false; $('recMsg').textContent = '';
-    if (c.classList.contains('rec')) { const r = await api('/api/sign_frames/' + recWord); bigPlayer.play([{word:recWord, label:recWord, frames:r.frames}]); }
+    if (c.dataset.has === '1') { const r = await api(`/api/sign_frames/${recWord}?lang=${$('signLang').value}`); bigPlayer.play([{word:recWord, label:recWord, frames:r.frames}]); }
   });
 }
 async function openCam(){
@@ -635,17 +644,18 @@ $('recFile').onchange = async () => { const f = $('recFile').files[0]; $('recFil
 async function saveSign(blob, filename){
   $('recMsg').innerHTML = '<span class="mut">Extracting keypoints…</span>';
   try {
-    const fd = new FormData(); fd.append('video', blob, filename); fd.append('kind', 'words'); fd.append('lang', 'isl'); fd.append('mode', 'word'); fd.append('thr', '0');
+    const SL = $('signLang').value;
+    const fd = new FormData(); fd.append('video', blob, filename); fd.append('kind', 'words'); fd.append('lang', SL); fd.append('mode', 'word'); fd.append('thr', '0');
     const r = await (await fetch('/sign/api/video', {method:'POST', body:fd})).json();
     if (r.error) throw new Error(r.error);
     const ev = (r.events || [])[0]; if (!ev || !ev.id) throw new Error('No sign was found in the clip – keep both hands visible.');
-    const fd2 = new FormData(); fd2.append('id', ev.id); fd2.append('lang', 'isl'); fd2.append('word', recWord);
+    const fd2 = new FormData(); fd2.append('id', ev.id); fd2.append('lang', SL); fd2.append('word', recWord);
     const s = await (await fetch('/sign/api/save_clip', {method:'POST', body:fd2})).json();
     if (s.error) throw new Error(s.error);
     const guess = ev.top && ev.top[0] ? ` (the model read it as “${ev.top[0].label}”)` : '';
     $('recMsg').innerHTML = `<span style="color:var(--ok)">✓ Saved “${esc(recWord)}” – ${ev.frames} frames${esc(guess)}.</span>`;
     toast('Sign saved for “' + recWord + '”');
-    await loadLibrary(); const fr = await api('/api/sign_frames/' + recWord); bigPlayer.play([{word:recWord, label:recWord, frames:fr.frames}]);
+    await loadLibrary(); const fr = await api(`/api/sign_frames/${recWord}?lang=${SL}`); bigPlayer.play([{word:recWord, label:recWord, frames:fr.frames}]);
   } catch (e) { $('recMsg').innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
 }
 

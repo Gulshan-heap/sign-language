@@ -62,7 +62,19 @@ changes every time the server starts; the laptop must stay on and online during 
 **Same Wi-Fi only:** `python server.py --lan` → `https://<laptop-ip>:8443` with a self-signed certificate (accept the
 warning once; allow Python through the Windows firewall on *Private* networks).
 
-### Recording the sign library (for Speech → Sign)
+### Sign animation library (Speech → Sign) – ISL and ASL
+Built automatically from public research datasets (keypoints only, no video stored), credits in
+`sign_library/CREDITS.md`:
+```
+.venv\Scripts\python tools\build_signlib.py isl     # INCLUDE (AI4Bharat, Zenodo, CC BY 4.0) – no account needed
+.venv\Scripts\python tools\build_signlib.py asl     # Google Isolated Sign Language Recognition (Kaggle "asl-signs")
+```
+ISL reads only the ~51 needed videos out of the 57 GB archive (HTTP range requests), extracts MediaPipe keypoints,
+trims the idle frames and keeps the clearest clip per word (test-split clips first). ASL needs a Kaggle API token
+(kaggle.com → Settings → API → *Create New Token* → save as `%USERPROFILE%\.kaggle\kaggle.json`) and the competition
+rules accepted once at kaggle.com/competitions/asl-signs/rules. Your own recordings always take priority.
+
+### Recording your own signs (optional, overrides the dataset clip)
 *Speech → Sign* tab → click a word in the library → **Record (3 s)** and sign it once (or **Upload video** of the
 sign). Only keypoints are saved (no video), into `own_clips/isl/train/`; the newest clip per word is used. Recording
 does not depend on the model recognising the sign. 51 words ≈ 10–15 minutes for one person. The same clips can later be

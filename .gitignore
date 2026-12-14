@@ -12,3 +12,4 @@ samvaad/results/data/
 samvaad/results/live_log.jsonl
 samvaad/certs/
 samvaad/bin/
+!samvaad/sign_library/**/*.npz

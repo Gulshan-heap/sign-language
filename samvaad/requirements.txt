@@ -22,3 +22,11 @@ pandas<3             # mediapipe 0.10.21 pins numpy<2, pandas 3 needs numpy>=2
 tabulate
 huggingface_hub
 pytest
+# sign-animation library builder (tools/build_signlib.py) + phone/Internet sharing
+remotezip            # read single videos out of the INCLUDE zips on Zenodo
+requests
+kaggle               # ASL: Google ISLR landmarks (needs a Kaggle API token)
+pyarrow              # ASL parquet files
+indic-transliteration
+qrcode
+cryptography

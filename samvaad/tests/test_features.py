@@ -37,12 +37,13 @@ def test_romanize_unsupported_scripts():
 
 @pytest.fixture
 def fake_lib(tmp_path, monkeypatch):
-    monkeypatch.setattr(signlib, "LIB", tmp_path)
+    monkeypatch.setattr(signlib, "lib_dirs", lambda lang: [tmp_path / "own", tmp_path / "dataset"])
+    (tmp_path / "own").mkdir(); (tmp_path / "dataset").mkdir()
     kp = np.full((20, 67, 2), np.nan, np.float16)
     kp[:, 11] = [0.4, 0.5]
     kp[:, 12] = [0.6, 0.5]
     for label in ("hello", "thankyou", "bird"):
-        np.savez_compressed(tmp_path / f"{label}__own_1.npz", kp=kp)
+        np.savez_compressed(tmp_path / ("own" if label == "hello" else "dataset") / f"{label}__x_1.npz", kp=kp)
     return tmp_path
 
 
@@ -58,9 +59,19 @@ def test_to_signs_phrases_aliases_and_plurals(fake_lib):
 
 def test_frames_json_safe(fake_lib):
     f = signlib.frames("hello")
-    assert len(f) == 20 and len(f[0]) == 67 and f[0][0] is None and f[0][11] == [0.4, 0.5]
+    assert len(f) == 20 and len(f[0]) == 67 and f[0][0] is None
+    (x1, y1), (x2, y2) = f[0][11], f[0][12]
+    assert 0 <= x1 < 0.5 < x2 <= 1 and abs((x1 + x2) / 2 - 0.5) < 0.01 and y1 == y2 == 0.5   # zoomed + centred
 
 
-def test_status_counts(fake_lib):
-    s = signlib.status()
+def test_status_counts_and_sources(fake_lib):
+    s = signlib.status("isl")
+    src = {r["label"]: r["source"] for r in s["labels"]}
     assert s["total"] == 51 and s["recorded"] == 3
+    assert src["hello"] == "recorded" and src["bird"] == "dataset" and src["dog"] is None
+
+
+def test_asl_vocabulary_and_aliases():
+    seq = signlib.to_signs("Thank you mother, my father is sick", "asl")
+    assert [s["label"] for s in seq] == ["thankyou", "mom", None, "dad", None, "sick"]
+    assert signlib.to_signs("father", "isl")[0]["label"] == "father"

@@ -118,14 +118,15 @@ async def translate_text(req: TextReq):
 
 # ---------- speech / text -> sign language animation ----------
 @app.get("/api/signlib")
-async def sign_library():
-    """Which of the 51 ISL words have a recorded animation (checklist for the team)."""
-    return signlib.status()
+async def sign_library(lang: str = "isl"):
+    """Which words of the ISL/ASL vocabulary have an animation, and where it comes from (recorded / dataset)."""
+    return signlib.status(lang if lang in signlib.SIGN_LANGS else "isl")
 
 
 class SignReq(BaseModel):
     text: str
-    lang: str = "en"
+    lang: str = "en"              # language of the text
+    sign_lang: str = "isl"        # isl | asl
 
 
 @app.post("/api/to_signs")
@@ -137,14 +138,15 @@ async def to_signs(req: SignReq):
             english = await get_mt(config.DEFAULT_MT).translate(req.text, req.lang, "en")
         except Exception as e:
             err = f"{type(e).__name__}: {e}"[:200]
-    seq = signlib.to_signs(english) if not err else []
+    sl = req.sign_lang if req.sign_lang in signlib.SIGN_LANGS else "isl"
+    seq = signlib.to_signs(english, sl) if not err else []
     return {"english": english, "signs": seq, "error": err,
             "matched": sum(1 for s in seq if s["label"]), "animated": sum(1 for s in seq if s["frames"])}
 
 
 @app.get("/api/sign_frames/{label}")
-async def sign_frames(label: str):
-    return {"label": label, "frames": signlib.frames(label)}
+async def sign_frames(label: str, lang: str = "isl"):
+    return {"label": label, "frames": signlib.frames(label, lang if lang in signlib.SIGN_LANGS else "isl")}
 
 
 @app.websocket("/ws")
