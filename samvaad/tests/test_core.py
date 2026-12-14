@@ -42,7 +42,7 @@ class OkMT(MT):
 
 
 class OkTTS(TTS):
-    async def synth(self, text, lang):
+    async def synth(self, text, lang, gender="female", rate=0):
         return {"audio": b"ID3fake", "mime": "audio/mpeg", "ttfb_ms": 1.0}
 
 

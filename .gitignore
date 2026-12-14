@@ -10,3 +10,4 @@ pi/*.pem
 samvaad/.env
 samvaad/results/data/
 samvaad/results/live_log.jsonl
+samvaad/certs/

@@ -39,6 +39,13 @@ LANGS = {
     "ur": dict(name="Urdu", whisper="ur", sarvam="ur-IN", gtrans="ur", flores="urd_Arab", fleurs="ur_pk",
                edge="ur-IN-GulNeural", speaker=None),   # Bulbul has no Urdu voice -> Edge only
 }
+# male voices (the 'edge' / 'speaker' fields above are the female defaults); all names from `edge-tts --list-voices`
+EDGE_MALE = {"en": "en-IN-PrabhatNeural", "hi": "hi-IN-MadhurNeural", "bn": "bn-IN-BashkarNeural",
+             "ta": "ta-IN-ValluvarNeural", "te": "te-IN-MohanNeural", "mr": "mr-IN-ManoharNeural",
+             "gu": "gu-IN-NiranjanNeural", "kn": "kn-IN-GaganNeural", "ml": "ml-IN-MidhunNeural",
+             "ur": "ur-IN-SalmanNeural"}
+SARVAM_MALE = "rahul"                                   # Bulbul v3 speaker (Punjabi male voice)
+
 CORE = ["en", "hi", "pa", "bn", "ta", "te", "mr"]       # the 7 languages of the main experiments
 EXTENDED = [k for k in LANGS if k not in CORE]          # gu, kn, ml, ur
 

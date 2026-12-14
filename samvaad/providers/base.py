@@ -70,6 +70,6 @@ class MT:
 class TTS:
     name = "tts"
 
-    async def synth(self, text: str, lang: str) -> dict:
-        """-> {"audio": bytes, "mime": str, "ttfb_ms": float}"""
+    async def synth(self, text: str, lang: str, gender: str = "female", rate: int = 0) -> dict:
+        """-> {"audio": bytes, "mime": str, "ttfb_ms": float}.  rate = speaking-rate change in percent."""
         raise NotImplementedError

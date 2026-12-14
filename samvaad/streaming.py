@@ -11,6 +11,7 @@ import time
 import edge_tts
 
 from config import LANGS
+from providers.tts import edge_rate, edge_voice
 
 
 def can_stream(lang: str, tts_name: str) -> bool:
@@ -18,12 +19,12 @@ def can_stream(lang: str, tts_name: str) -> bool:
     return bool(LANGS[lang]["edge"]) and tts_name in ("auto", "edge")
 
 
-async def stream_tts(sock, rid: str, text: str, lang: str) -> dict:
+async def stream_tts(sock, rid: str, text: str, lang: str, gender: str = "female", rate: int = 0) -> dict:
     """Forward Edge-TTS audio chunks to the client as {"type":"audio_chunk"} messages.
     Returns {'ttfb_ms', 'tts_ms', 'chunks'} or {'error', ...}; the caller sends the closing 'audio_end' message."""
     t0, ttfb, n = time.perf_counter(), None, 0
     try:
-        async for c in edge_tts.Communicate(text, LANGS[lang]["edge"]).stream():
+        async for c in edge_tts.Communicate(text, edge_voice(lang, gender), rate=edge_rate(rate)).stream():
             if c["type"] != "audio":
                 continue
             if ttfb is None:

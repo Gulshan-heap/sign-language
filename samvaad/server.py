@@ -36,7 +36,9 @@ import config
 from config import LANGS, RESULTS
 from metrics import log_jsonl
 from pipeline import run_text, run_utterance
-from providers import CHOICES, get_tts
+import rooms
+import signlib
+from providers import CHOICES, get_mt, get_tts
 from streaming import can_stream, stream_tts
 from vad import Segmenter
 
@@ -83,7 +85,7 @@ async def stats():
     figures = sorted(f.name for f in (RESULTS / "figures").glob("*.png")) if (RESULTS / "figures").exists() else []
     return {"requests": len(rows), "errors": len(rows) - len(ok),
             "fallbacks": sum(len(r.get("fallbacks") or []) for r in rows),
-            "by_source": {s: sum(r.get("source") == s for r in rows) for s in ("voice", "text", "sign")},
+            "by_source": {s: sum(r.get("source") == s for r in rows) for s in ("voice", "text", "sign", "room")},
             "median_ms": {k: med(k) for k in ("asr_ms", "mt_ms", "tts_ms", "tts_ttfb_ms", "first_audio_ms", "e2e_ms")},
             "pairs": {k: {"n": len(v), "median_ms": round(statistics.median([x for x in v if x] or [0]))}
                       for k, v in sorted(by_pair.items(), key=lambda kv: -len(kv[1]))[:12]},
@@ -98,22 +100,57 @@ class TextReq(BaseModel):
     tts: str | None = None
     speak: bool = True
     source: str = "text"          # "text" (typed) or "sign" (from the sign-language recogniser)
+    gender: str = "female"
+    rate: int = 0
 
 
 @app.post("/api/translate_text")
 async def translate_text(req: TextReq):
     if req.src not in LANGS or req.tgt not in LANGS:
         return {"error": f"language must be one of {list(LANGS)}"}
-    r = await run_text(req.text, req.src, req.tgt, req.mt, req.tts, req.speak)
+    r = await run_text(req.text, req.src, req.tgt, req.mt, req.tts, req.speak,
+                       {"gender": req.gender, "rate": req.rate})
     _log(r, "sign" if req.source == "sign" else "text")
     return r
+
+
+# ---------- speech / text -> sign language animation ----------
+@app.get("/api/signlib")
+async def sign_library():
+    """Which of the 51 ISL words have a recorded animation (checklist for the team)."""
+    return signlib.status()
+
+
+class SignReq(BaseModel):
+    text: str
+    lang: str = "en"
+
+
+@app.post("/api/to_signs")
+async def to_signs(req: SignReq):
+    """Any language -> English (sign labels are English words) -> sequence of sign animations."""
+    english, err = req.text, None
+    if req.lang != "en" and req.lang in LANGS:
+        try:
+            english = await get_mt(config.DEFAULT_MT).translate(req.text, req.lang, "en")
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}"[:200]
+    seq = signlib.to_signs(english) if not err else []
+    return {"english": english, "signs": seq, "error": err,
+            "matched": sum(1 for s in seq if s["label"]), "animated": sum(1 for s in seq if s["frames"])}
+
+
+@app.get("/api/sign_frames/{label}")
+async def sign_frames(label: str):
+    return {"label": label, "frames": signlib.frames(label)}
 
 
 @app.websocket("/ws")
 async def ws(sock: WebSocket):
     await sock.accept()
     cfg = {"src": "auto", "tgt": "hi", "asr": config.DEFAULT_ASR, "mt": config.DEFAULT_MT,
-           "tts": config.DEFAULT_TTS, "speak": True, "min_silence_ms": 800, "stream": True}
+           "tts": config.DEFAULT_TTS, "speak": True, "min_silence_ms": 800, "stream": True,
+           "gender": "female", "rate": 0}
     seg = Segmenter(min_silence_ms=cfg["min_silence_ms"])
     queue: asyncio.Queue = asyncio.Queue()
 
@@ -127,8 +164,9 @@ async def ws(sock: WebSocket):
             queued_ms = (time.perf_counter() - t_end) * 1000
             tgt = snap["tgt"]
             streaming = (snap["stream"] and snap["speak"] and isinstance(tgt, str) and can_stream(tgt, snap["tts"]))
+            voice = {"gender": snap["gender"], "rate": snap["rate"]}
             res = await run_utterance(pcm, None if snap["src"] == "auto" else snap["src"], tgt, snap["asr"],
-                                      snap["mt"], snap["tts"], snap["speak"] and not streaming)
+                                      snap["mt"], snap["tts"], snap["speak"] and not streaming, voice)
             tm = res["timings"]
             tm["endpoint_ms"] = snap["min_silence_ms"]        # silence the VAD waits for before it may cut
             tm["queue_ms"] = round(queued_ms, 1)               # waiting behind earlier utterances
@@ -147,10 +185,10 @@ async def ws(sock: WebSocket):
             # streaming: show the text now, then forward speech chunk by chunk
             try:
                 await send(res)
-                s = await stream_tts(sock, rid, res["tgt_text"], tgt)
+                s = await stream_tts(sock, rid, res["tgt_text"], tgt, voice["gender"], voice["rate"])
                 if s.get("error") and not s.get("chunks"):         # Edge failed before any audio -> full-clip fallback
                     res.setdefault("fallbacks", []).append({"stage": "tts", "failed": "edge-stream", "error": s["error"]})
-                    full = await get_tts("auto").synth(res["tgt_text"], tgt)
+                    full = await get_tts("auto").synth(res["tgt_text"], tgt, **voice)
                     await send({"type": "audio_full", "id": rid, "audio_mime": full["mime"],
                                 "audio_b64": base64.b64encode(full["audio"]).decode()})
                     s = {"ttfb_ms": full["ttfb_ms"], "tts_ms": full["ttfb_ms"]}
@@ -207,6 +245,79 @@ def mount_sign():
         print("sign-language module disabled:", SIGN["error"])
 
 
+# ---------- conversation rooms + phone access ----------
+@app.websocket("/ws/room")
+async def room_ws(sock: WebSocket):
+    await rooms.handle(sock)
+
+
+NET = {"url": None, "lan": False}
+
+
+def lan_ip() -> str:
+    """The laptop's Wi-Fi/LAN address (UDP 'connect' only picks a route; no packet is sent)."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+@app.get("/api/netinfo")
+async def netinfo():
+    return {"url": NET["url"], "lan": NET["lan"],
+            "rooms": {c: len(m) for c, m in rooms.ROOMS.items()}}
+
+
+@app.get("/api/qr")
+async def qr(text: str):
+    """QR code (SVG) so a phone can open the room link by scanning."""
+    import io
+
+    import qrcode
+    import qrcode.image.svg
+    from fastapi.responses import Response
+    buf = io.BytesIO()
+    qrcode.make(text[:500], image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2).save(buf)
+    return Response(buf.getvalue(), media_type="image/svg+xml")
+
+
+def self_signed_cert(ip: str):
+    """Create (once) a self-signed certificate for this laptop's LAN IP: phones only allow the microphone and
+    camera on HTTPS. Browsers show a warning for self-signed certificates -> 'Advanced' -> 'Proceed'."""
+    import datetime
+    import ipaddress
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    d = HERE / "certs"
+    d.mkdir(exist_ok=True)
+    crt, key = d / f"samvaad-{ip}.pem", d / f"samvaad-{ip}-key.pem"
+    if crt.exists() and key.exists():
+        return str(crt), str(key)
+    k = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SAMVAAD local server")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(k.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=365))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"),
+                                                        x509.IPAddress(ipaddress.ip_address(ip)),
+                                                        x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+                           critical=False)
+            .sign(k, hashes.SHA256()))
+    crt.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key.write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                    serialization.NoEncryption()))
+    return str(crt), str(key)
+
+
 mount_sign()
 (RESULTS / "figures").mkdir(exist_ok=True)
 app.mount("/figures", StaticFiles(directory=RESULTS / "figures"), name="figures")
@@ -215,7 +326,20 @@ app.mount("/figures", StaticFiles(directory=RESULTS / "figures"), name="figures"
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--port", type=int, default=None, help="default 8000, or 8443 with --lan")
+    ap.add_argument("--lan", action="store_true",
+                    help="serve HTTPS on the local network so phones can join (self-signed certificate)")
     a = ap.parse_args()
-    print(f"SAMVAAD on http://localhost:{a.port}  (sign language: {'on' if SIGN['ok'] else 'off'})")
-    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+    sign_state = "on" if SIGN["ok"] else "off"
+    if a.lan:
+        ip, port = lan_ip(), a.port or 8443
+        crt, key = self_signed_cert(ip)
+        NET.update(url=f"https://{ip}:{port}", lan=True)
+        print(f"SAMVAAD on {NET['url']}  (phones on the same Wi-Fi; accept the certificate warning once)"
+              f"  | this laptop: https://localhost:{port}  | sign language: {sign_state}")
+        uvicorn.run(app, host="0.0.0.0", port=port, ssl_certfile=crt, ssl_keyfile=key, log_level="warning")
+    else:
+        port = a.port or 8000
+        NET.update(url=f"http://localhost:{port}", lan=False)
+        print(f"SAMVAAD on {NET['url']}  (sign language: {sign_state}; use --lan for phones)")
+        uvicorn.run(app, host=a.host, port=port, log_level="warning")

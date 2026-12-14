@@ -19,6 +19,12 @@ sign recognition (MediaPipe landmarks + transformer). Cloud vs on-device trade-o
 * Reliability: per-language routing, fallback chain (ASR Sarvam→Groq; MT Sarvam→Mayura→Google→MyMemory;
   TTS Edge↔Bulbul), retry with backoff, ordered queue, echo suppression (mic muted while speaking).
 
+## 3b. Features (screenshots of each tab)
+Speech ⇄ speech (11 languages, conversation mode, broadcast) · sign → speech · speech → sign (skeleton animation from
+recorded keypoints, phrase/synonym/plural matching) · multi-device conversation rooms over HTTPS with QR join ·
+romanized subtitles (own transliterator: shared Brahmic Unicode layout + schwa deletion + Dravidian voicing rules) ·
+voice gender and speaking rate · CSV and PDF transcripts (browser print engine, correct Indic shaping) · live statistics.
+
 ## 4. Implementation
 Provider abstraction (`providers/`), single pipeline used by demo **and** benchmarks (`pipeline.py`) so measured
 latency = demo latency, streaming TTS (`streaming.py`), VAD state machine (`vad.py`), 13 offline unit tests.

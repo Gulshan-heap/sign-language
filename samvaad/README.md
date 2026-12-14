@@ -37,11 +37,32 @@ part still runs and the Sign tab explains why.
 
 ## Using the app
 * **Speech tab** – source (or Auto-detect) and target language, ⇄ swap, *conversation mode* (auto-swap each turn),
-  *All languages* broadcast, provider pickers, end-of-speech silence slider, per-utterance latency bar
-  (wait / ASR / MT / TTS, first-audio time), fallback warnings, CSV export.
-* **Sign tab** – the camera dashboard; pick a language next to *Speak*. Joined model labels (e.g. `thankyou`,
+  *All languages* broadcast, provider pickers, **voice (female/male) and speaking rate**, end-of-speech silence slider,
+  per-utterance latency bar (wait / ASR / MT / TTS, first-audio time), fallback warnings, **romanized subtitles**
+  ("आप कैसे हैं" → "aap kaise hain"), optional **sign animation** of what was said, CSV and **PDF transcript** export.
+* **Sign → Speech tab** – the camera dashboard; pick a language next to *Speak*. Joined model labels (e.g. `thankyou`,
   `trainticket`) are turned into plain English before translation.
+* **Speech → Sign tab** – type (any language) and see the sentence as ISL signs (skeleton animation of recorded
+  keypoints); sign-library checklist showing which of the 51 words are recorded.
+* **Conversation room tab** – everyone joins a room code from their own phone/laptop, picks a language and voice, and
+  hears the others in their own language (one ASR pass, one MT+TTS per listener language). QR code to join; PDF export.
 * **Results tab** – architecture, live usage statistics (`/api/stats`) and all benchmark figures.
+
+### Phones (conversation room, camera/mic on a phone)
+```
+.venv\Scripts\python server.py --lan     # https://<laptop-wifi-ip>:8443, self-signed certificate (samvaad/certs/, gitignored)
+```
+Phones must be on the same Wi-Fi. The first visit shows a certificate warning (*Advanced → Proceed*); Windows may ask to
+allow Python through the firewall (allow on *Private* networks). Scan the QR code shown in the room.
+
+### Recording the sign library (for Speech → Sign)
+Open *Sign → Speech*, sign a word; when it is decoded, choose the word you really signed in the *teach* panel and save.
+The clip (keypoints only, no video) lands in `own_clips/isl/train/` and becomes that word's animation (newest clip wins).
+The checklist in *Speech → Sign* shows progress (51 words). The same clips can later be used to fine-tune the model.
+
+### Romanization
+`translit.py` romanizes 8 Brahmic scripts with one table (they share the Unicode layout), plus Hindi-style schwa
+deletion (करना → karnaa, not karanaa) and Tamil/Malayalam voicing rules (நன்றி → nandri). Urdu is not romanized.
 
 ## Experiments (run from `samvaad/`; every script resumes, writes `results/*.jsonl`)
 | # | Command | Measures |
