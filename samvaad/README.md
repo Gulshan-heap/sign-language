@@ -48,17 +48,25 @@ part still runs and the Sign tab explains why.
   hears the others in their own language (one ASR pass, one MT+TTS per listener language). QR code to join; PDF export.
 * **Results tab** – architecture, live usage statistics (`/api/stats`) and all benchmark figures.
 
-### Phones (conversation room, camera/mic on a phone)
+### Inviting other people (conversation room on other phones / laptops)
+**Over the Internet – recommended, works on mobile data, no shared Wi-Fi needed:**
 ```
-.venv\Scripts\python server.py --lan     # https://<laptop-wifi-ip>:8443, self-signed certificate (samvaad/certs/, gitignored)
+.venv\Scripts\python server.py --public
 ```
-Phones must be on the same Wi-Fi. The first visit shows a certificate warning (*Advanced → Proceed*); Windows may ask to
-allow Python through the firewall (allow on *Private* networks). Scan the QR code shown in the room.
+It starts a free Cloudflare quick tunnel (no account; `cloudflared.exe` is downloaded once into `samvaad/bin/`, or
+install it yourself with `winget install --id Cloudflare.cloudflared`) and prints a link like
+`https://random-words.trycloudflare.com/?key=…`. Open that link on the laptop too, create a room, and share the room
+link / QR code. The `key` protects your API credits: without it every page and WebSocket is refused. The address
+changes every time the server starts; the laptop must stay on and online during the session.
+
+**Same Wi-Fi only:** `python server.py --lan` → `https://<laptop-ip>:8443` with a self-signed certificate (accept the
+warning once; allow Python through the Windows firewall on *Private* networks).
 
 ### Recording the sign library (for Speech → Sign)
-Open *Sign → Speech*, sign a word; when it is decoded, choose the word you really signed in the *teach* panel and save.
-The clip (keypoints only, no video) lands in `own_clips/isl/train/` and becomes that word's animation (newest clip wins).
-The checklist in *Speech → Sign* shows progress (51 words). The same clips can later be used to fine-tune the model.
+*Speech → Sign* tab → click a word in the library → **Record (3 s)** and sign it once (or **Upload video** of the
+sign). Only keypoints are saved (no video), into `own_clips/isl/train/`; the newest clip per word is used. Recording
+does not depend on the model recognising the sign. 51 words ≈ 10–15 minutes for one person. The same clips can later be
+used to fine-tune the recogniser.
 
 ### Romanization
 `translit.py` romanizes 8 Brahmic scripts with one table (they share the Unicode layout), plus Hindi-style schwa

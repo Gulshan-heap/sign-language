@@ -5,400 +5,480 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAMVAAD – Speech & Sign Translation</title>
 <style>
-  :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--fg:#e8ebf7;--mut:#8a93b8;--acc:#f5922b;--ok:#2bb38a;--bad:#e5534b;--warn:#e0b341;
-        --c-end:#6b74a8;--c-asr:#5b8def;--c-mt:#f5922b;--c-tts:#2bb38a;--sign:#8b6cf0}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
-  header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-  h1{margin:0;font-size:20px} h1 b{color:var(--acc)} .sub{color:var(--mut);font-size:13px}
-  nav{display:flex;gap:4px;flex-wrap:wrap} nav button{background:transparent;border:1px solid transparent;color:var(--mut);padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit}
-  nav button.on{background:#20264a;color:var(--fg);border-color:var(--line)}
-  main{max-width:1150px;margin:0 auto;padding:14px;display:grid;gap:14px}
-  .tab{display:none} .tab.on{display:grid;gap:14px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
-  select,input[type=text],button{background:#10142a;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
-  button{cursor:pointer} button:hover{border-color:var(--acc)} button:disabled{opacity:.5;cursor:default}
-  button.primary{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:600}
-  button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
-  .chk{flex-direction:row;align-items:center;gap:6px;color:var(--fg);font-size:13px}
-  #status{margin-left:auto;font-size:13px;color:var(--mut)} .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}
-  .dot.on{background:var(--ok)} .dot.speech{background:var(--acc);box-shadow:0 0 8px var(--acc)}
-  .log{display:grid;gap:10px} .msg{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#12162b}
-  .msg .t{font-size:12px;color:var(--mut)} .msg .src{color:var(--mut)} .msg .tgt{font-size:18px;margin:2px 0 0}
-  .roman{color:#a9b4e8;font-size:13px;font-style:italic;margin-bottom:4px} body.noroman .roman{display:none}
-  .msg.err{border-color:var(--bad)} .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#0c0f20;margin-top:4px}
-  .bar i{display:block;height:100%} .legend{font-size:12px;color:var(--mut);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap}
-  .legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:currentColor}
-  .badge{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--mut);margin-left:6px}
-  .badge.warn{border-color:var(--warn);color:var(--warn)}
-  input[type=range]{accent-color:var(--acc)}
-  iframe{width:100%;height:1150px;border:1px solid var(--line);border-radius:12px;background:#000}
-  .split{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start} @media(max-width:900px){.split{grid-template-columns:1fr}}
-  canvas.signs{width:100%;max-width:520px;aspect-ratio:4/3;background:#0b0e1c;border:1px solid var(--line);border-radius:10px;display:block}
-  .signcap{font-size:20px;text-align:center;margin-top:6px;min-height:28px} .signcap small{display:block;color:var(--mut);font-size:12px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px} .chip{font-size:12px;padding:4px 9px;border-radius:12px;border:1px solid var(--line);color:var(--mut);cursor:pointer;background:#10142a}
-  .chip.rec{border-color:var(--ok);color:var(--fg)} .chip.rec::before{content:"✓ ";color:var(--ok)}
-  .bubble{max-width:80%;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#12162b}
-  .bubble.me{margin-left:auto;background:#1d2547;border-color:#33407a} .bubble .who{font-size:12px;color:var(--mut)}
-  .bubble .orig{font-size:12px;color:var(--mut);margin-top:3px}
-  .members{display:flex;gap:6px;flex-wrap:wrap} .member{font-size:12px;padding:3px 9px;border-radius:10px;background:#20264a}
-  .arch{display:grid;gap:10px} .lane{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .box{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:#12162b;font-size:13px;min-width:110px;text-align:center}
-  .box small{display:block;color:var(--mut);font-size:11px} .arrow{color:var(--mut)}
-  .box.speech{border-color:var(--c-asr)} .box.sign{border-color:var(--sign)} .box.shared{border-color:var(--acc)}
-  table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
-  th{color:var(--mut);font-weight:500} .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-  .kpi{background:#12162b;border:1px solid var(--line);border-radius:10px;padding:10px} .kpi b{font-size:22px;display:block}
-  .kpi span{color:var(--mut);font-size:12px} .figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
-  .figs img{width:100%;border-radius:8px;background:#fff}
+:root{
+  --bg:#0c0f1d;--bg2:#11152a;--card:#161b33;--card2:#1b2140;--line:#262d52;--line2:#323b6b;
+  --fg:#eef0fa;--mut:#8f97bf;--dim:#6b7399;--acc:#f5922b;--acc2:#ffb35c;--ok:#2bc48a;--bad:#ef5b52;--warn:#e6b84a;
+  --c-end:#6b74a8;--c-asr:#5b8def;--c-mt:#f5922b;--c-tts:#2bc48a;--sign:#9b7cf6;--r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1b2150 0%,transparent 60%),var(--bg);color:var(--fg);
+  font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,"Nirmala UI",sans-serif;min-height:100vh}
+a{color:var(--acc2)}
+/* header */
+header{position:sticky;top:0;z-index:10;backdrop-filter:blur(10px);background:rgba(12,15,29,.82);border-bottom:1px solid var(--line)}
+.hwrap{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:.3px}
+.logo i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),#e8590c);display:grid;place-items:center;font-style:normal;font-size:18px}
+.logo small{display:block;font-weight:400;font-size:11.5px;color:var(--mut);letter-spacing:0}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+nav button{white-space:nowrap;background:transparent;border:0;color:var(--mut);padding:8px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+nav button:hover{color:var(--fg);background:var(--bg2)} nav button.on{background:var(--card2);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+.status{font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#555} .dot.on{background:var(--ok)} .dot.busy{background:var(--acc);box-shadow:0 0 10px var(--acc)}
+/* layout */
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.tab{display:none} .tab.on{display:block;animation:fade .2s}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.grid{display:grid;gap:16px} .two{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media(max-width:920px){.two{grid-template-columns:1fr}}
+h2{font-size:15px;margin:0 0 10px;font-weight:600} .mut{color:var(--mut)} .small{font-size:12.5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input[type=text],button.btn{background:var(--bg2);color:var(--fg);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px}
+select:focus,input:focus{outline:2px solid #f5922b55;border-color:var(--acc)}
+button.btn{cursor:pointer;transition:.15s} button.btn:hover{border-color:var(--acc);color:#fff}
+button.btn.primary{background:linear-gradient(135deg,var(--acc),#e8590c);border:0;color:#1a0f02;font-weight:600}
+button.btn.ghost{background:transparent} button:disabled{opacity:.45;cursor:not-allowed}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+label.chk{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--fg);cursor:pointer}
+input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px} input[type=range]{accent-color:var(--acc)}
+details.settings{margin-top:14px;border-top:1px dashed var(--line2);padding-top:10px}
+details.settings summary{cursor:pointer;color:var(--mut);font-size:13.5px;list-style:none} details.settings summary::before{content:"⚙  "}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+/* language bar + mic */
+.langbar{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+.langbar select{width:100%;font-size:16px;padding:11px 12px}
+.swap{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:var(--bg2);color:var(--fg);font-size:18px;cursor:pointer}
+.swap:hover{border-color:var(--acc)}
+.micwrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 0 6px}
+.mic{position:relative;width:92px;height:92px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--acc),#e8590c);
+  color:#1a0f02;font-size:34px;box-shadow:0 10px 30px #f5922b33;transition:transform .15s}
+.mic:hover{transform:scale(1.04)} .mic.on{background:linear-gradient(135deg,#ff6b5f,#d9342b);color:#fff}
+.mic::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--acc);opacity:0;transform:scale(var(--lvl,1));transition:transform .08s}
+.mic.on::after{opacity:.55;border-color:#ff8a80}
+.mic.paused{filter:grayscale(.6)}
+.miclabel{font-size:13px;color:var(--mut)}
+.toggles{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.typed{display:flex;gap:8px;margin-top:14px} .typed input{flex:1}
+/* results */
+.feed{display:grid;gap:12px;margin-top:16px}
+.item{border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden}
+.item.err{border-color:#ef5b5266}
+.item .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut);background:var(--bg2)}
+.pair{display:grid;grid-template-columns:1fr 1fr} @media(max-width:700px){.pair{grid-template-columns:1fr}}
+.pair>div{padding:12px 14px} .pair>div+div{border-left:1px solid var(--line)} @media(max-width:700px){.pair>div+div{border-left:0;border-top:1px solid var(--line)}}
+.lname{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);margin-bottom:3px}
+.txt{font-size:17px} .pair .tgtcol .txt{font-size:19px;font-weight:500}
+.roman{color:#aab4ec;font-size:13px;font-style:italic;margin-top:3px} body.noroman .roman{display:none}
+.lat{padding:0 14px 10px} .bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#0a0d1a}
+.bar i{display:block;height:100%} .legend{font-size:11.5px;color:var(--mut);margin-top:5px;display:flex;gap:12px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;background:currentColor}
+.tag{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--mut)}
+.tag.warn{border-color:var(--warn);color:var(--warn)} .tag.ok{border-color:#2bc48a66;color:var(--ok)}
+.empty{text-align:center;color:var(--dim);padding:30px 10px;border:1px dashed var(--line2);border-radius:var(--r)}
+/* sign */
+iframe{width:100%;height:1150px;border:1px solid var(--line);border-radius:var(--r);background:#000}
+canvas.signs{width:100%;aspect-ratio:4/3;background:#080a16;border:1px solid var(--line);border-radius:12px;display:block}
+.signcap{font-size:22px;text-align:center;margin-top:8px;min-height:32px;font-weight:500} .signcap small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+.progress{height:6px;border-radius:3px;background:#0a0d1a;overflow:hidden;margin:6px 0 12px} .progress i{display:block;height:100%;background:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:330px;overflow:auto}
+.chip{font-size:12.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mut);cursor:pointer;background:var(--bg2);user-select:none}
+.chip:hover{border-color:var(--sign)} .chip.rec{border-color:#2bc48a88;color:var(--fg)} .chip.rec::before{content:"✓ ";color:var(--ok)}
+.chip.sel{background:var(--sign);border-color:var(--sign);color:#fff}
+.recbox{margin-top:12px;border-top:1px dashed var(--line2);padding-top:12px}
+video.cam{width:100%;border-radius:10px;background:#000;transform:scaleX(-1);display:none}
+.count{font-size:42px;font-weight:700;text-align:center;color:var(--acc2);min-height:10px}
+/* room */
+.join{max-width:620px;margin:0 auto}
+.share{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.share img{width:132px;height:132px;background:#fff;border-radius:10px;padding:4px}
+.linkbox{flex:1;min-width:220px} .linkbox code{display:block;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:8px;font-size:12.5px;word-break:break-all;margin:6px 0}
+.members{display:flex;gap:6px;flex-wrap:wrap} .member{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line2)}
+.chat{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.bubble{max-width:78%;border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:9px 13px;background:var(--card)}
+.bubble.me{margin-left:auto;border-radius:16px 16px 4px 16px;background:#1f2a55;border-color:#34408a}
+.bubble .who{font-size:11.5px;color:var(--mut)} .bubble .txt{font-size:16.5px} .bubble .orig{font-size:12px;color:var(--mut);margin-top:4px}
+/* results tab */
+.arch{display:grid;gap:10px} .lane{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.box{border:1px solid var(--line2);border-radius:10px;padding:8px 11px;background:var(--bg2);font-size:13px;min-width:110px;text-align:center}
+.box small{display:block;color:var(--mut);font-size:11px} .arrow{color:var(--dim)}
+.box.speech{border-color:#5b8def88} .box.sign{border-color:#9b7cf688} .box.shared{border-color:#f5922b88}
+table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left} th{color:var(--mut);font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px} .kpi b{font-size:23px;display:block} .kpi span{color:var(--mut);font-size:12px}
+.figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px} .figs img{width:100%;border-radius:10px;background:#fff}
+/* toast */
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line2);color:var(--fg);
+  padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px #0008;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw}
+#toast.show{opacity:1} #toast.bad{border-color:var(--bad)}
 </style>
 </head>
 <body>
-<header>
-  <h1><b>SAMVAAD</b></h1>
+<header><div class="hwrap">
+  <div class="logo"><i>🗣</i><div>SAMVAAD<small>speech & sign translation · 11 languages</small></div></div>
   <nav>
     <button data-tab="speech" class="on">🎙 Speech</button>
     <button data-tab="sign">🤟 Sign → Speech</button>
-    <button data-tab="s2s">🗣 Speech → Sign</button>
-    <button data-tab="room">👥 Conversation room</button>
+    <button data-tab="s2s">✋ Speech → Sign</button>
+    <button data-tab="room">👥 Room</button>
     <button data-tab="results">📊 Results</button>
   </nav>
-  <label class="chk" style="margin-left:8px"><input type="checkbox" id="roman" checked> romanized subtitles</label>
-  <span id="status"><span class="dot" id="dot"></span><span id="stxt">connecting…</span></span>
-</header>
+  <span class="status"><span class="dot" id="dot"></span><span id="stxt">connecting…</span></span>
+</div></header>
+
 <main>
 <!-- ===================== SPEECH ===================== -->
 <section class="tab on" id="tab-speech">
-  <section class="card">
-    <div class="row">
-      <label>I speak<select id="src"></select></label>
-      <button id="swap" title="swap languages">⇄</button>
-      <label>Translate to<select id="tgt"></select></label>
-      <label class="chk"><input type="checkbox" id="autoswap"> conversation mode (swap after each turn)</label>
-      <label class="chk"><input type="checkbox" id="speak" checked> speak translation</label>
-      <label class="chk"><input type="checkbox" id="showsigns"> show sign animation</label>
+  <div class="two">
+    <div>
+      <section class="card">
+        <div class="langbar">
+          <label class="f">I speak<select id="src"></select></label>
+          <button class="swap" id="swap" title="Swap languages">⇄</button>
+          <label class="f">Translate to<select id="tgt"></select></label>
+        </div>
+        <div class="micwrap">
+          <button class="mic" id="mic" title="Start / stop the microphone">🎙</button>
+          <div class="miclabel" id="micLabel">Tap to start speaking</div>
+        </div>
+        <div class="toggles">
+          <label class="chk"><input type="checkbox" id="autoswap"> Conversation mode</label>
+          <label class="chk"><input type="checkbox" id="speak" checked> Speak translation</label>
+          <label class="chk"><input type="checkbox" id="roman" checked> Romanized</label>
+          <label class="chk"><input type="checkbox" id="showsigns"> Show signs</label>
+        </div>
+        <div class="typed"><input type="text" id="typed" placeholder="…or type a sentence and press Enter" dir="auto">
+          <button class="btn" id="typedGo">Translate</button></div>
+        <details class="settings"><summary>Voice, providers and timing</summary>
+          <div class="sgrid">
+            <label class="f">Voice<select id="gender"><option value="female">Female</option><option value="male">Male</option></select></label>
+            <label class="f">Speaking rate <span id="ratev">0%</span><input type="range" id="rate" min="-50" max="50" step="10" value="0"></label>
+            <label class="f">Speech recognition<select id="asr"></select></label>
+            <label class="f">Translation<select id="mt"></select></label>
+            <label class="f">Text-to-speech<select id="tts"></select></label>
+            <label class="f">End-of-speech pause <span id="silv">800 ms</span><input type="range" id="sil" min="300" max="1500" step="100" value="800"></label>
+          </div>
+          <p class="small mut">"auto" picks the most accurate provider per language and falls back automatically. Speech is streamed: playback starts with the first audio chunk.</p>
+        </details>
+      </section>
+      <div class="row" style="margin-top:16px;justify-content:space-between">
+        <h2 style="margin:0">Conversation</h2>
+        <div class="row"><button class="btn ghost" id="pdf">📄 PDF</button><button class="btn ghost" id="exp">CSV</button><button class="btn ghost" id="clr">Clear</button></div>
+      </div>
+      <div class="feed" id="log"><div class="empty" id="emptyLog">Translations appear here. Speak, or type a sentence above.</div></div>
     </div>
-    <div class="row" style="margin-top:10px">
-      <label>Voice<select id="gender"><option value="female">female</option><option value="male">male</option></select></label>
-      <label>Speaking rate: <span id="ratev">0%</span><input type="range" id="rate" min="-50" max="50" step="10" value="0"></label>
-      <label>ASR<select id="asr"></select></label>
-      <label>Translation<select id="mt"></select></label>
-      <label>TTS<select id="tts"></select></label>
-      <label>End-of-speech silence: <span id="silv">800</span> ms<input type="range" id="sil" min="300" max="1500" step="100" value="800"></label>
-    </div>
-    <div class="sub" style="margin-top:6px">"auto" = best provider per language with automatic fallback · speech is streamed: playback starts at the first audio chunk</div>
-  </section>
-  <section class="card">
-    <div class="row">
-      <button id="mic" class="primary">🎙 Start microphone</button>
-      <input type="text" id="typed" placeholder="…or type text and press Enter" style="flex:1;min-width:220px" dir="auto">
-      <button id="exp">CSV</button><button id="pdf">PDF transcript</button><button id="clr">Clear</button>
-    </div>
-    <div class="legend" style="margin-top:8px">
-      <span style="color:var(--c-end)">end-of-speech wait</span><span style="color:var(--c-asr)">ASR</span>
-      <span style="color:var(--c-mt)">translation</span><span style="color:var(--c-tts)">TTS</span>
-    </div>
-  </section>
-  <div class="split" id="speechSplit">
-    <section id="log" class="log"></section>
-    <section class="card" id="miniSign" style="display:none;position:sticky;top:10px">
-      <b>Sign language</b> <span class="sub">(recorded ISL signs)</span>
-      <canvas class="signs" id="cvMini" width="480" height="360" style="margin-top:8px"></canvas>
+    <aside class="card" id="miniSign" style="position:sticky;top:76px;display:none">
+      <h2>Sign language</h2>
+      <canvas class="signs" id="cvMini" width="480" height="360"></canvas>
       <div class="signcap" id="capMini"></div>
-    </section>
+      <p class="small mut">Recorded ISL signs for the words you say. Record missing ones in <a href="#" data-go="s2s">Speech → Sign</a>.</p>
+    </aside>
+    <aside class="card" id="tips">
+      <h2>How it works</h2>
+      <ol class="small mut" style="padding-left:18px;margin:0">
+        <li>Pick the two languages (or Auto-detect).</li>
+        <li>Tap the mic and speak one sentence; pause briefly.</li>
+        <li>You see the transcript and translation and hear it in the other language.</li>
+        <li>Conversation mode swaps the languages after each turn, for two people sharing one device.</li>
+      </ol>
+      <p class="small mut">Each card shows where the time went: end-of-speech pause, recognition, translation, speech.</p>
+    </aside>
   </div>
 </section>
 
 <!-- ===================== SIGN -> SPEECH ===================== -->
 <section class="tab" id="tab-sign">
-  <section class="card">
-    <div class="sub">Sign in front of the camera (ISL: 51 words, ASL: 23 words + A–Z fingerspelling). Choose a language next to
-      <b>Speak</b> to hear the sentence translated. Video is processed in memory and never stored.
-      <b>Recording signs for Speech → Sign:</b> after a sign is decoded, pick the word you really signed in the
-      <i>teach</i> panel and press save; it becomes that word's animation.</div>
-    <div id="signOff" style="display:none;color:var(--bad);margin-top:8px"></div>
+  <section class="card" style="margin-bottom:14px">
+    <h2>Sign language → speech</h2>
+    <p class="small mut" style="margin:0">Sign in front of the camera (ISL: 51 words · ASL: 23 words + A–Z). Pick a language next to <b>Speak</b> to hear the sentence translated. Video is processed in memory and never stored.</p>
+    <div id="signOff" class="small" style="display:none;color:var(--bad);margin-top:8px"></div>
   </section>
   <iframe id="signFrame" title="Sign language recogniser" allow="camera; microphone; autoplay; clipboard-write"></iframe>
 </section>
 
 <!-- ===================== SPEECH -> SIGN ===================== -->
 <section class="tab" id="tab-s2s">
-  <div class="split">
+  <div class="two">
     <section class="card">
+      <h2>Speech / text → sign language</h2>
       <div class="row">
-        <label>Language<select id="s2sLang"></select></label>
-        <input type="text" id="s2sText" placeholder="Type a sentence, e.g. 'hello, thank you, good morning teacher'" style="flex:1;min-width:220px" dir="auto">
-        <button id="s2sGo" class="primary">Show signs</button>
+        <select id="s2sLang" style="width:150px"></select>
+        <input type="text" id="s2sText" placeholder="e.g. hello, thank you, good morning teacher" style="flex:1;min-width:200px" dir="auto">
+        <button class="btn primary" id="s2sGo">Show signs</button>
       </div>
-      <div class="sub" id="s2sInfo" style="margin-top:8px">Speech is converted to English (the sign vocabulary is English words), then every known word is shown as its recorded ISL sign.</div>
-      <canvas class="signs" id="cvBig" width="640" height="480" style="margin-top:10px;max-width:640px"></canvas>
+      <p class="small mut" id="s2sInfo">Any language is converted to English (the sign vocabulary is English words); each known word is shown as its recorded ISL sign.</p>
+      <canvas class="signs" id="cvBig" width="640" height="480"></canvas>
       <div class="signcap" id="capBig"></div>
     </section>
     <section class="card">
-      <b>Sign library</b> <span class="sub" id="libCount"></span>
-      <div class="sub" style="margin:6px 0 10px">Green = recorded. Click a word to preview it. To record a missing word: open
-        <i>Sign → Speech</i>, sign the word, then save it under the right word in the teach panel.</div>
+      <h2>Sign library</h2>
+      <div class="small mut" id="libCount"></div>
+      <div class="progress"><i id="libBar" style="width:0"></i></div>
       <div class="chips" id="lib"></div>
-      <button id="libRefresh" style="margin-top:10px">Refresh</button>
+      <div class="recbox">
+        <h2 style="margin-bottom:6px">Record a sign</h2>
+        <p class="small mut" style="margin-top:0">Select a word above, then sign it once in front of the camera (3 s), or upload a short video of it. Only hand/body keypoints are saved – never the video.</p>
+        <div class="row"><b id="recWord" class="small">No word selected</b></div>
+        <video class="cam" id="cam" autoplay muted playsinline></video>
+        <div class="count" id="count"></div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn primary" id="recBtn" disabled>⏺ Record (3 s)</button>
+          <label class="btn" style="cursor:pointer">⬆ Upload video<input type="file" id="recFile" accept="video/*" style="display:none"></label>
+          <button class="btn ghost" id="camOff" style="display:none">Close camera</button>
+        </div>
+        <div class="small" id="recMsg" style="margin-top:8px"></div>
+      </div>
     </section>
   </div>
 </section>
 
 <!-- ===================== ROOM ===================== -->
 <section class="tab" id="tab-room">
-  <section class="card" id="roomJoin">
-    <b>Conversation room</b> <span class="sub">– everyone joins from their own phone or laptop and hears the others in their own language.</span>
-    <div class="row" style="margin-top:10px">
-      <label>Your name<input type="text" id="rName" placeholder="e.g. Asha"></label>
-      <label>Your language<select id="rLang"></select></label>
-      <label>Your voice<select id="rGender"><option value="female">female</option><option value="male">male</option></select></label>
-      <label>Room code<input type="text" id="rCode" placeholder="ABCD" style="width:100px;text-transform:uppercase"></label>
-      <button id="rNew">New code</button>
-      <button id="rJoin" class="primary">Join</button>
+  <section class="card join" id="roomJoin">
+    <h2>Conversation room</h2>
+    <p class="small mut" style="margin-top:0">Everyone joins the same room from their own phone or laptop, chooses their language, and hears the others translated into it.</p>
+    <div class="sgrid">
+      <label class="f">Your name<input type="text" id="rName" placeholder="e.g. Asha"></label>
+      <label class="f">Your language<select id="rLang"></select></label>
+      <label class="f">Your voice<select id="rGender"><option value="female">Female</option><option value="male">Male</option></select></label>
+      <label class="f">Room code<input type="text" id="rCode" placeholder="e.g. ABCD" style="text-transform:uppercase"></label>
     </div>
-    <div class="sub" id="netHint" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="rJoin">Join room</button><button class="btn" id="rNew">Create new code</button></div>
+    <div class="small" id="netHint" style="margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px solid var(--line2)"></div>
   </section>
-  <section class="card" id="roomLive" style="display:none">
-    <div class="row">
-      <b id="rTitle"></b><div class="members" id="rMembers"></div>
-      <button id="rLeave" style="margin-left:auto">Leave</button>
-    </div>
-    <div class="row" style="margin-top:10px;align-items:flex-start">
-      <div style="flex:1;min-width:260px">
-        <div class="row">
-          <button id="rMic" class="primary">🎙 Start microphone</button>
-          <input type="text" id="rTyped" placeholder="…or type a message" style="flex:1" dir="auto">
-          <button id="rPdf">PDF transcript</button>
+  <div id="roomLive" style="display:none">
+    <section class="card">
+      <div class="share">
+        <img id="rQr" alt="QR code to join">
+        <div class="linkbox">
+          <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="rTitle"></h2><button class="btn ghost" id="rLeave">Leave</button></div>
+          <span class="small mut">Invite others – send this link or let them scan the code:</span>
+          <code id="rLink"></code>
+          <div class="row"><button class="btn" id="rCopy">Copy link</button><button class="btn ghost" id="rPdf">📄 PDF transcript</button></div>
+          <div class="members" id="rMembers" style="margin-top:10px"></div>
         </div>
-        <div class="sub" style="margin-top:6px">Only one person should talk at a time; the mic pauses while a translation plays.</div>
+        <div class="micwrap" style="padding:0 10px">
+          <button class="mic" id="rMic" title="Start / stop the microphone">🎙</button>
+          <div class="miclabel" id="rMicLabel">Tap to talk</div>
+        </div>
       </div>
-      <div style="text-align:center"><img id="rQr" alt="QR code" style="width:150px;background:#fff;border-radius:8px"><div class="sub" id="rLink" style="max-width:220px;word-break:break-all"></div></div>
-    </div>
-  </section>
-  <section class="log" id="rLog"></section>
+      <div class="typed"><input type="text" id="rTyped" placeholder="…or type a message" dir="auto"><button class="btn" id="rSend">Send</button></div>
+      <p class="small mut" style="margin-bottom:0">One person at a time works best; the mic pauses while a translation is playing.</p>
+    </section>
+    <div class="chat" id="rLog"></div>
+  </div>
 </section>
 
 <!-- ===================== RESULTS ===================== -->
 <section class="tab" id="tab-results">
-  <section class="card arch">
-    <b>System architecture</b>
-    <div class="lane"><div class="box speech">Microphone<small>16 kHz PCM, WebSocket</small></div><span class="arrow">→</span>
-      <div class="box speech">Silero VAD<small>end-of-speech detection</small></div><span class="arrow">→</span>
-      <div class="box speech">ASR<small>Sarvam Saaras · Groq Whisper</small></div><span class="arrow">→</span>
-      <div class="box shared">Machine translation<small>Sarvam · Mayura · MyMemory</small></div><span class="arrow">→</span>
-      <div class="box shared">TTS (streamed)<small>Edge voices · Sarvam Bulbul</small></div><span class="arrow">→</span>
-      <div class="box shared">Speaker / room members<small>11 languages + romanization</small></div></div>
-    <div class="lane"><div class="box sign">Camera<small>~12 fps JPEG</small></div><span class="arrow">→</span>
-      <div class="box sign">MediaPipe<small>hand + pose landmarks</small></div><span class="arrow">→</span>
-      <div class="box sign">Sign segmenter<small>hands in → hands out</small></div><span class="arrow">→</span>
-      <div class="box sign">Word transformer<small>ISL 51 / ASL 23 signs</small></div><span class="arrow">→</span>
-      <div class="box sign">Sentence<small>English text</small></div><span class="arrow">→ translation + TTS above</span></div>
-    <div class="lane"><div class="box shared">Any speech / text</div><span class="arrow">→</span>
-      <div class="box shared">→ English<small>MT</small></div><span class="arrow">→</span>
-      <div class="box sign">Word → sign lookup<small>phrases, synonyms, plurals</small></div><span class="arrow">→</span>
-      <div class="box sign">Skeleton animation<small>recorded keypoints</small></div></div>
-    <div class="sub">Reliability: per-language provider routing (benchmark E2b), automatic fallback on errors / exhausted quota,
-      in-order queue, mic muted during playback, every request timed and logged.</div>
-  </section>
-  <section class="card">
-    <div class="row"><b>Live usage statistics</b><button id="refresh" style="margin-left:auto">Refresh</button></div>
-    <div class="kpis" id="kpis" style="margin-top:10px"></div>
-    <table id="pairs" style="margin-top:12px"></table>
-  </section>
-  <section class="card">
-    <b>Benchmark figures</b> <span class="sub">(generated by <code>python -m bench.make_report</code>)</span>
-    <div class="figs" id="figs" style="margin-top:10px"></div>
-  </section>
+  <div class="grid">
+    <section class="card arch">
+      <h2>System architecture</h2>
+      <div class="lane"><div class="box speech">Microphone<small>16 kHz PCM · WebSocket</small></div><span class="arrow">→</span>
+        <div class="box speech">Silero VAD<small>end of speech</small></div><span class="arrow">→</span>
+        <div class="box speech">ASR<small>Sarvam · Groq Whisper</small></div><span class="arrow">→</span>
+        <div class="box shared">Translation<small>Sarvam · Mayura · MyMemory</small></div><span class="arrow">→</span>
+        <div class="box shared">TTS (streamed)<small>Edge · Bulbul</small></div><span class="arrow">→</span>
+        <div class="box shared">Listener / room<small>11 languages + romanization</small></div></div>
+      <div class="lane"><div class="box sign">Camera</div><span class="arrow">→</span>
+        <div class="box sign">MediaPipe<small>hand + pose landmarks</small></div><span class="arrow">→</span>
+        <div class="box sign">Sign segmenter</div><span class="arrow">→</span>
+        <div class="box sign">Word transformer<small>ISL 51 · ASL 23</small></div><span class="arrow">→ translation + TTS</span></div>
+      <div class="lane"><div class="box shared">Speech / text</div><span class="arrow">→</span><div class="box shared">→ English<small>MT</small></div><span class="arrow">→</span>
+        <div class="box sign">Word → sign<small>phrases · synonyms · plurals</small></div><span class="arrow">→</span><div class="box sign">Skeleton animation</div></div>
+      <p class="small mut" style="margin:0">Per-language provider routing (benchmark E2b) · automatic fallback · in-order queue · echo suppression · every request timed and logged.</p>
+    </section>
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Live usage</h2><button class="btn ghost" id="refresh">Refresh</button></div>
+      <div class="kpis" id="kpis" style="margin-top:12px"></div>
+      <table id="pairs" style="margin-top:12px"></table>
+    </section>
+    <section class="card"><h2>Benchmark figures</h2><div class="figs" id="figs"></div></section>
+  </div>
 </section>
 </main>
+<div id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
-let LANGS = {}, SIGN = {ok:false}, NET = {}, ws = null, roomWS = null, curTab = 'speech';
-let ctx = null, stream = null, node = null, micFor = null, muted = false;
+let LANGS = {}, SIGN = {ok:false}, NET = {}, ws = null, roomWS = null;
+let actx = null, stream = null, node = null, micFor = null, muted = false;
 const rows = {}, cards = {}, roomLog = [];
 
 // ---------------- helpers ----------------
-function esc(s){ return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function name(c){ return LANGS[c] ? LANGS[c].name : c; }
-function fill(sel, items, val){ sel.innerHTML = items.map(([v,t])=>`<option value="${v}">${t}</option>`).join(''); if (val) sel.value = val; }
-function roman(r){ return r ? `<div class="roman">${esc(r)}</div>` : ''; }
-function setStatus(t, cls){ $('stxt').textContent = t; $('dot').className = 'dot ' + cls; }
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lname = c => LANGS[c] ? LANGS[c].name : c;
+const roman = r => r ? `<div class="roman">${esc(r)}</div>` : '';
+function fill(sel, items, val){ sel.innerHTML = items.map(([v,t]) => `<option value="${v}">${esc(t)}</option>`).join(''); if (val) sel.value = val; }
+function status(t, cls){ $('stxt').textContent = t; $('dot').className = 'dot ' + (cls || ''); }
+let toastT; function toast(msg, bad){ const t = $('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3500); }
+async function api(path, body){ const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {}); return r.json(); }
+const wsURL = p => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + p;
 $('roman').onchange = () => document.body.classList.toggle('noroman', !$('roman').checked);
 
 // ---------------- tabs ----------------
 function showTab(t){
-  curTab = t;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t));
-  if (t === 'sign') openSign();
-  if (t === 's2s') loadLibrary();
-  if (t === 'results') loadStats();
+  if (t === 'sign') openSign(); else if (t === 's2s') loadLibrary(); else if (t === 'results') loadStats();
+  if (t !== 's2s') closeCam();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); showTab(a.dataset.go); });
 function openSign(){
-  if (!SIGN.ok){ $('signOff').style.display = 'block'; $('signOff').textContent = 'Sign-language module is not running: ' + (SIGN.error || 'unknown error'); return; }
+  if (!SIGN.ok){ $('signOff').style.display = 'block'; $('signOff').textContent = 'The sign-language module is not running: ' + (SIGN.error || 'unknown error'); return; }
   if (micFor) stopMic();
   if (!$('signFrame').src) $('signFrame').src = '/sign/';
 }
 
 async function init(){
-  const j = await (await fetch('/api/languages')).json();
+  const j = await api('/api/languages');
   LANGS = j.languages; SIGN = j.sign || {ok:false};
-  NET = await (await fetch('/api/netinfo')).json();
-  const L = Object.entries(LANGS).map(([k,v])=>[k, v.name]);
-  fill($('src'), [['auto','Auto-detect'], ...L], 'en');
-  fill($('tgt'), [...L, ['ALL','All languages (broadcast)']], 'hi');
+  NET = await api('/api/netinfo');
+  const L = Object.entries(LANGS).map(([k,v]) => [k, v.name]);
+  fill($('src'), [['auto','🌐 Auto-detect'], ...L], 'en');
+  fill($('tgt'), [...L, ['ALL','📢 All languages']], 'hi');
   fill($('s2sLang'), L, 'en'); fill($('rLang'), L, 'en');
-  fill($('asr'), j.providers.asr.map(x=>[x,x]), j.defaults.asr);
-  fill($('mt'),  j.providers.mt.map(x=>[x,x]),  j.defaults.mt);
-  fill($('tts'), j.providers.tts.map(x=>[x,x]), j.defaults.tts);
-  $('netHint').innerHTML = NET.lan ? `Phones on the same Wi-Fi can join at <b>${esc(NET.url)}</b> (accept the certificate warning once).`
-    : 'To let phones join, restart the server with <code>python server.py --lan</code> (HTTPS on your Wi-Fi network).';
+  const P = (list, d) => list.map(x => [x, x === 'auto' ? 'auto (recommended)' : x]);
+  fill($('asr'), P(j.providers.asr), j.defaults.asr); fill($('mt'), P(j.providers.mt), j.defaults.mt); fill($('tts'), P(j.providers.tts), j.defaults.tts);
+  netHint();
   const q = new URLSearchParams(location.search);
   if (q.get('room')) { $('rCode').value = q.get('room').toUpperCase(); showTab('room'); }
   connect();
 }
+function netHint(){
+  $('netHint').innerHTML = NET.share
+    ? `✅ Others can join from anywhere with the room link (${NET.public ? 'Internet link via Cloudflare' : 'same Wi-Fi'}).`
+    : `ℹ️ Right now only this computer can use the app. To invite people on other devices – even on mobile data – restart the server with
+       <code>python server.py --public</code> and share the link it prints.`;
+}
 
-// ---------------- speech WebSocket ----------------
+// ---------------- speech socket ----------------
 function connect(){
-  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
-  ws.onopen  = () => { setStatus('connected', 'on'); sendCfg(); };
-  ws.onclose = () => { setStatus('disconnected – retrying', ''); setTimeout(connect, 1500); };
+  ws = new WebSocket(wsURL('/ws'));
+  ws.onopen = () => { status('Ready', 'on'); sendCfg(); };
+  ws.onclose = e => { status(e.code === 4401 ? 'Access key missing' : 'Reconnecting…'); if (e.code !== 4401) setTimeout(connect, 1500); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'vad') setStatus('processing speech…', 'speech');
-    else if (m.type === 'result') { addResult(m); setStatus(micFor ? 'listening' : 'connected', 'on'); }
+    if (m.type === 'vad') { status('Translating…', 'busy'); micText('Translating…'); }
+    else if (m.type === 'result') { addResult(m); status('Ready', 'on'); micText(); }
     else if (m.type === 'audio_chunk') { const s = STREAMS[m.id]; if (s){ s.chunks.push(b64bytes(m.b64)); s.notify(); } }
     else if (m.type === 'audio_full')  { const s = STREAMS[m.id]; if (s){ s.full = m; s.ended = true; s.notify(); } }
     else if (m.type === 'audio_end')   { const s = STREAMS[m.id]; if (s){ s.ended = true; s.notify(); } finishCard(m); }
   };
 }
-function targets(){ const t = $('tgt').value; if (t !== 'ALL') return t; const s = $('src').value;
-  return Object.keys(LANGS).filter(k => k !== s); }
-function voice(){ return {gender:$('gender').value, rate:+$('rate').value}; }
-function cfg(){ return {cmd:'config', src:$('src').value, tgt:targets(), asr:$('asr').value, mt:$('mt').value, tts:$('tts').value,
-                        speak:$('speak').checked, min_silence_ms:+$('sil').value, stream:true, ...voice()}; }
-function sendCfg(){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(cfg())); }
+function targets(){ const t = $('tgt').value; if (t !== 'ALL') return t; const s = $('src').value; return Object.keys(LANGS).filter(k => k !== s); }
+const voice = () => ({gender:$('gender').value, rate:+$('rate').value});
+function sendCfg(){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({cmd:'config', src:$('src').value, tgt:targets(), asr:$('asr').value,
+  mt:$('mt').value, tts:$('tts').value, speak:$('speak').checked, min_silence_ms:+$('sil').value, stream:true, ...voice()})); }
 ['src','tgt','asr','mt','tts','speak','gender'].forEach(i => $(i).addEventListener('change', sendCfg));
-$('sil').addEventListener('input', () => { $('silv').textContent = $('sil').value; sendCfg(); });
-$('rate').addEventListener('input', () => { $('ratev').textContent = (+$('rate').value > 0 ? '+' : '') + $('rate').value + '%'; sendCfg(); });
+$('sil').oninput = () => { $('silv').textContent = $('sil').value + ' ms'; sendCfg(); };
+$('rate').oninput = () => { $('ratev').textContent = (+$('rate').value > 0 ? '+' : '') + $('rate').value + '%'; sendCfg(); };
 $('swap').onclick = () => { const s = $('src').value, t = $('tgt').value;
-  if (s === 'auto' || t === 'ALL') return; $('src').value = t; $('tgt').value = s; sendCfg(); };
-$('showsigns').onchange = () => $('miniSign').style.display = $('showsigns').checked ? '' : 'none';
+  if (s === 'auto' || t === 'ALL') return toast('Pick two specific languages to swap.'); $('src').value = t; $('tgt').value = s; sendCfg(); };
+$('showsigns').onchange = () => { $('miniSign').style.display = $('showsigns').checked ? '' : 'none'; $('tips').style.display = $('showsigns').checked ? 'none' : ''; };
 
-// ---------------- microphone (shared by the Speech tab and the room) ----------------
-const WORKLET = `class P extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}
-registerProcessor('p',P)`;
-function sink(){ return micFor === 'room' ? roomWS : ws; }
+// ---------------- microphone (Speech tab and room share it) ----------------
+const WORKLET = `class P extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('p',P)`;
+const sink = () => micFor === 'room' ? roomWS : ws;
+function micText(t){ const lab = micFor === 'room' ? $('rMicLabel') : $('micLabel');
+  lab.textContent = t || (micFor ? (muted ? 'Playing translation…' : 'Listening – speak now') : (lab === $('rMicLabel') ? 'Tap to talk' : 'Tap to start speaking')); }
 async function startMic(target){
   if (micFor) stopMic();
-  stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}});
-  ctx = new AudioContext({sampleRate:16000});
-  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type:'application/javascript'})));
-  node = new AudioWorkletNode(ctx, 'p');
+  try { stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}}); }
+  catch (e) { return toast('Microphone blocked: allow it in the browser (needs localhost or HTTPS).', true); }
+  actx = new AudioContext({sampleRate:16000});
+  await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type:'application/javascript'})));
+  node = new AudioWorkletNode(actx, 'p');
   let acc = [], n = 0;
+  const btn = target === 'room' ? $('rMic') : $('mic');
   node.port.onmessage = e => {
-    const s = sink();
-    if (muted || !s || s.readyState !== 1) return;
-    let x = e.data;
-    if (ctx.sampleRate !== 16000) x = resample(x, ctx.sampleRate, 16000);
+    let x = e.data, s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+    btn.style.setProperty('--lvl', (1 + Math.min(0.35, Math.sqrt(s / x.length) * 4)).toFixed(3));
+    const sk = sink(); if (muted || !sk || sk.readyState !== 1) return;
+    if (actx.sampleRate !== 16000) x = resample(x, actx.sampleRate, 16000);
     acc.push(x); n += x.length;
     if (n >= 1600) {
-      const f = new Float32Array(n); let o = 0; for (const a of acc){ f.set(a, o); o += a.length; }
-      acc = []; n = 0;
-      const i16 = new Int16Array(f.length);
-      for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i])) * 32767;
-      s.send(i16.buffer);
+      const f = new Float32Array(n); let o = 0; for (const a of acc){ f.set(a, o); o += a.length; } acc = []; n = 0;
+      const i16 = new Int16Array(f.length); for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i])) * 32767;
+      sk.send(i16.buffer);
     }
   };
-  ctx.createMediaStreamSource(stream).connect(node);
-  micFor = target;
-  const b = target === 'room' ? $('rMic') : $('mic'); b.textContent = '⏹ Stop microphone'; b.classList.add('rec');
-  setStatus('listening', 'on');
+  actx.createMediaStreamSource(stream).connect(node);
+  micFor = target; btn.classList.add('on'); micText(); status('Listening', 'on');
 }
 function resample(x, a, b){ const n = Math.round(x.length*b/a), y = new Float32Array(n);
-  for (let i = 0; i < n; i++){ const p = i*a/b, k = Math.floor(p), f = p-k; y[i] = x[k]*(1-f) + (x[Math.min(k+1, x.length-1)])*f; } return y; }
-function stopMic(){
-  stream && stream.getTracks().forEach(t => t.stop()); ctx && ctx.close(); micFor = null;
-  for (const b of [$('mic'), $('rMic')]) { b.textContent = '🎙 Start microphone'; b.classList.remove('rec'); }
-  setStatus('connected', 'on');
-}
-$('mic').onclick = () => micFor === 'speech' ? stopMic() : startMic('speech').catch(e => alert('Microphone error: ' + e.message));
-$('rMic').onclick = () => micFor === 'room' ? stopMic() : startMic('room').catch(e => alert('Microphone error: ' + e.message));
+  for (let i = 0; i < n; i++){ const p = i*a/b, k = Math.floor(p), f = p-k; y[i] = x[k]*(1-f) + x[Math.min(k+1, x.length-1)]*f; } return y; }
+function stopMic(){ stream && stream.getTracks().forEach(t => t.stop()); actx && actx.close(); const was = micFor; micFor = null;
+  for (const b of [$('mic'), $('rMic')]) { b.classList.remove('on'); b.style.setProperty('--lvl', 1); }
+  $('micLabel').textContent = 'Tap to start speaking'; $('rMicLabel').textContent = 'Tap to talk'; if (was) status('Ready', 'on'); }
+$('mic').onclick = () => micFor === 'speech' ? stopMic() : startMic('speech');
+$('rMic').onclick = () => micFor === 'room' ? stopMic() : startMic('room');
 
 // ---------------- typed text ----------------
-$('typed').addEventListener('keydown', async e => {
-  if (e.key !== 'Enter' || !$('typed').value.trim()) return;
-  const text = $('typed').value.trim(); $('typed').value = '';
+async function sendTyped(){
+  const text = $('typed').value.trim(); if (!text) return; $('typed').value = '';
   const src = $('src').value === 'auto' ? 'en' : $('src').value;
+  status('Translating…', 'busy');
   for (const tgt of [].concat(targets())) {
-    const r = await (await fetch('/api/translate_text', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({text, src, tgt, mt:$('mt').value, tts:$('tts').value, speak:$('speak').checked, ...voice()})})).json();
+    const r = await api('/api/translate_text', {text, src, tgt, mt:$('mt').value, tts:$('tts').value, speak:$('speak').checked, ...voice()});
     r.typed = true; r.id = 't' + Math.random().toString(36).slice(2, 8); addResult(r);
   }
-});
-
-// ---------------- speech results ----------------
-function bar(t){
-  const parts = [['endpoint_ms','--c-end'],['asr_ms','--c-asr'],['mt_ms','--c-mt'],['tts_ms','--c-tts']];
-  const tot = parts.reduce((s,[k]) => s + (t[k]||0), 0) || 1;
-  const fa = t.first_audio_ms != null ? ` · <b style="color:var(--fg)">first audio ${t.first_audio_ms} ms</b>` : '';
-  return `<div class="bar">${parts.map(([k,c]) => `<i style="width:${(t[k]||0)/tot*100}%;background:var(${c})"></i>`).join('')}</div>
-   <div class="legend"><span style="color:var(--c-end)">wait ${t.endpoint_ms??0} ms</span><span style="color:var(--c-asr)">ASR ${t.asr_ms??'–'} ms</span>
-   <span style="color:var(--c-mt)">MT ${t.mt_ms??'–'} ms</span><span style="color:var(--c-tts)">TTS ${t.tts_ms??'…'} ms (first chunk ${t.tts_ttfb_ms??'…'})</span>
-   <span style="color:var(--fg)">end-to-end ${t.e2e_ms ?? t.total_ms ?? '…'} ms${fa}</span></div>`;
+  status('Ready', 'on');
 }
-function fbBadges(fb){ return (fb||[]).map(f => `<span class="badge warn" title="${esc(f.error)}">⚠ ${f.stage}: ${f.failed} failed → fallback</span>`).join(''); }
+$('typed').onkeydown = e => { if (e.key === 'Enter') sendTyped(); }; $('typedGo').onclick = sendTyped;
+
+// ---------------- conversation feed ----------------
+function bar(t){
+  const parts = [['endpoint_ms','--c-end','pause'],['asr_ms','--c-asr','recognition'],['mt_ms','--c-mt','translation'],['tts_ms','--c-tts','speech']];
+  const tot = parts.reduce((s,[k]) => s + (t[k]||0), 0) || 1;
+  const head = t.first_audio_ms != null ? `heard after <b>${(t.first_audio_ms/1000).toFixed(1)} s</b>` : (t.e2e_ms ?? t.total_ms) != null ? `<b>${((t.e2e_ms ?? t.total_ms)/1000).toFixed(1)} s</b> total` : '';
+  return `<div class="bar">${parts.map(([k,c]) => `<i style="width:${(t[k]||0)/tot*100}%;background:var(${c})"></i>`).join('')}</div>
+    <div class="legend"><span style="color:var(--fg)">${head}</span>${parts.filter(([k]) => t[k] != null).map(([k,c,l]) => `<span style="color:var(${c})">${l} ${Math.round(t[k])} ms</span>`).join('')}</div>`;
+}
+const fbTags = fb => (fb || []).map(f => `<span class="tag warn" title="${esc(f.error)}">⚠ ${f.stage}: ${esc(f.failed)} failed, used backup</span>`).join('');
 function addResult(m){
+  $('emptyLog') && $('emptyLog').remove();
   const outs = m.outputs || [m];
-  const card = document.createElement('div'); card.className = 'msg' + (m.error ? ' err' : '');
-  const prov = m.asr_provider && m.asr === 'auto' ? `auto→${m.asr_provider}` : (m.asr || 'typed');
-  card.innerHTML = `<div class="t">${new Date().toLocaleTimeString()} · ${name(m.src)} → ${outs.map(o => name(o.tgt)).join(', ')}
-      <span class="badge">${prov}</span><span class="badge">${m.mt}</span><span class="badge">${m.tts}</span>
-      ${m.streaming ? '<span class="badge">streamed</span>' : ''}<span class="fb">${fbBadges(m.fallbacks)}</span></div>
-    <div class="src" dir="auto">${esc(m.src_text)}</div>${roman(m.src_roman)}
-    ${outs.map(o => `<div class="tgt" dir="auto">${name(o.tgt)}: ${esc(o.tgt_text)}${o.error ? ` <span style="color:var(--bad)">(${esc(o.error)})</span>`:''}</div>${roman(o.tgt_roman)}`).join('')}
-    ${m.error ? `<div style="color:var(--bad)">${esc(m.error)}</div>` : ''}<div class="lat">${bar(m.timings || {})}</div>`;
-  $('log').prepend(card);
-  cards[m.id] = card;
-  rows[m.id] = {time:new Date().toLocaleTimeString(), src:m.src, tgt:outs.map(o=>o.tgt).join('|'), src_text:m.src_text, src_roman:m.src_roman||'',
-    tgt_text:outs.map(o=>o.tgt_text).join(' | '), tgt_roman:outs.map(o=>o.tgt_roman||'').join(' | '), asr:prov, mt:m.mt, tts:m.tts,
-    audio_s:m.audio_s||'', fallbacks:(m.fallbacks||[]).length, ...(m.timings||{})};
+  const prov = m.asr_provider ? m.asr_provider : (m.asr || 'typed');
+  const el = document.createElement('div'); el.className = 'item' + (m.error ? ' err' : '');
+  el.innerHTML = `<div class="meta"><span>${new Date().toLocaleTimeString()}</span><span class="tag">${m.typed ? 'typed' : '🎙 ' + esc(prov)}</span>
+      ${m.streaming ? '<span class="tag ok">streamed</span>' : ''}<span class="fb">${fbTags(m.fallbacks)}</span></div>
+    <div class="pair"><div><div class="lname">${esc(lname(m.src))}</div><div class="txt" dir="auto">${esc(m.src_text) || '<span class=mut>—</span>'}</div>${roman(m.src_roman)}</div>
+      <div class="tgtcol">${outs.map(o => `<div style="margin-bottom:6px"><div class="lname">${esc(lname(o.tgt))}</div><div class="txt" dir="auto">${esc(o.tgt_text)}</div>${roman(o.tgt_roman)}
+        ${o.error ? `<div class="small" style="color:var(--bad)">${esc(o.error)}</div>` : ''}</div>`).join('')}</div></div>
+    ${m.error ? `<div class="small" style="color:var(--bad);padding:0 14px 8px">${esc(m.error)}</div>` : ''}<div class="lat">${bar(m.timings || {})}</div>`;
+  $('log').prepend(el); cards[m.id] = el;
+  rows[m.id] = {time:new Date().toLocaleTimeString(), src:m.src, tgt:outs.map(o => o.tgt).join('|'), src_text:m.src_text, src_roman:m.src_roman || '',
+    tgt_text:outs.map(o => o.tgt_text).join(' | '), tgt_roman:outs.map(o => o.tgt_roman || '').join(' | '), asr:prov, mt:m.mt, tts:m.tts,
+    audio_s:m.audio_s || '', fallbacks:(m.fallbacks || []).length, ...(m.timings || {})};
   if (m.streaming) { const s = {chunks:[], ended:false, notify(){}}; STREAMS[m.id] = s; enqueue({stream:s}); }
   else outs.forEach(o => o.audio_b64 && enqueue({b64:o.audio_b64, mime:o.audio_mime}));
   if ($('showsigns').checked && !m.error && m.src_text) signsFor(m);
   if (!m.typed && !m.error && $('autoswap').checked && $('tgt').value !== 'ALL' && $('src').value !== 'auto') $('swap').click();
 }
-function finishCard(m){
-  const card = cards[m.id]; if (!card) return;
-  card.querySelector('.lat').innerHTML = bar(m.timings || {});
-  card.querySelector('.fb').innerHTML = fbBadges(m.fallbacks);
-  Object.assign(rows[m.id], m.timings || {}, {fallbacks:(m.fallbacks||[]).length});
-}
+function finishCard(m){ const el = cards[m.id]; if (!el) return;
+  el.querySelector('.lat').innerHTML = bar(m.timings || {}); el.querySelector('.fb').innerHTML = fbTags(m.fallbacks);
+  Object.assign(rows[m.id], m.timings || {}, {fallbacks:(m.fallbacks || []).length}); }
 
-// ---------------- playback queue (mic muted while playing, so translations are not re-recognised) ----------------
+// ---------------- playback queue (mic paused while playing) ----------------
 const STREAMS = {}, Q = []; let busy = false;
 function b64bytes(b){ const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function enqueue(item){ Q.push(item); if (!busy) next(); }
 function next(){
-  if (!Q.length){ busy = false; setTimeout(() => { if (busy) return; muted = false; const s = sink() || ws;
+  if (!Q.length){ busy = false; setTimeout(() => { if (busy) return; muted = false; setPaused(false); const s = sink() || ws;
     s && s.readyState === 1 && s.send(JSON.stringify({cmd:'reset'})); }, 350); return; }
-  busy = true; muted = true;
-  const it = Q.shift();
-  it.stream ? playStream(it.stream, next) : playUrl('data:' + it.mime + ';base64,' + it.b64, next);
+  busy = true; muted = true; setPaused(true);
+  const it = Q.shift(); it.stream ? playStream(it.stream, next) : playUrl('data:' + it.mime + ';base64,' + it.b64, next);
 }
-function playUrl(url, done){ const a = new Audio(url); let fin = false; const f = () => { if (!fin){ fin = true; done(); } };
-  a.onended = a.onerror = f; a.play().catch(f); }
+function setPaused(p){ for (const b of [$('mic'), $('rMic')]) b.classList.toggle('paused', p && micFor != null); if (micFor) micText(); }
+function playUrl(url, done){ const a = new Audio(url); let fin = false; const f = () => { if (!fin){ fin = true; done(); } }; a.onended = a.onerror = f; a.play().catch(f); }
 function playStream(s, done){
-  let fin = false; const finish = () => { if (!fin){ fin = true; clearTimeout(guard); done(); } };
-  const guard = setTimeout(finish, 60000);
+  let fin = false; const finish = () => { if (!fin){ fin = true; clearTimeout(guard); done(); } }; const guard = setTimeout(finish, 60000);
   const whenEnded = cb => { if (s.ended) cb(); else s.notify = () => { if (s.ended) cb(); }; };
-  if (!(window.MediaSource && MediaSource.isTypeSupported('audio/mpeg'))) {
+  if (!(window.MediaSource && MediaSource.isTypeSupported('audio/mpeg')))
     return whenEnded(() => s.full ? playUrl('data:' + s.full.audio_mime + ';base64,' + s.full.audio_b64, finish)
-                               : (s.chunks.length ? playUrl(URL.createObjectURL(new Blob(s.chunks, {type:'audio/mpeg'})), finish) : finish()));
-  }
+      : (s.chunks.length ? playUrl(URL.createObjectURL(new Blob(s.chunks, {type:'audio/mpeg'})), finish) : finish()));
   const ms = new MediaSource(), a = new Audio(); let sb = null, i = 0, started = false;
   a.src = URL.createObjectURL(ms); a.onended = finish; a.onerror = finish;
   const pump = () => {
@@ -409,161 +489,186 @@ function playStream(s, done){
     if (i < s.chunks.length) { sb.appendBuffer(s.chunks[i++]); return; }
     if (s.ended && ms.readyState === 'open') { try { ms.endOfStream(); } catch (e) {} }
   };
-  ms.addEventListener('sourceopen', () => {
-    sb = ms.addSourceBuffer('audio/mpeg');
-    sb.addEventListener('updateend', () => { if (!started) { started = true; a.play().catch(finish); } pump(); });
-    s.notify = pump; pump();
-  });
+  ms.addEventListener('sourceopen', () => { sb = ms.addSourceBuffer('audio/mpeg');
+    sb.addEventListener('updateend', () => { if (!started) { started = true; a.play().catch(finish); } pump(); }); s.notify = pump; pump(); });
 }
 
-// ---------------- CSV / PDF export ----------------
-$('clr').onclick = () => { $('log').innerHTML = ''; for (const k in rows) delete rows[k]; };
-$('exp').onclick = () => {
-  const R = Object.values(rows); if (!R.length) return;
+// ---------------- export ----------------
+$('clr').onclick = () => { $('log').innerHTML = '<div class="empty" id="emptyLog">Translations appear here. Speak, or type a sentence above.</div>'; for (const k in rows) delete rows[k]; };
+$('exp').onclick = () => { const R = Object.values(rows); if (!R.length) return toast('Nothing to export yet.');
   const keys = [...new Set(R.flatMap(Object.keys))];
   const csv = [keys.join(','), ...R.map(r => keys.map(k => JSON.stringify(r[k] ?? '')).join(','))].join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv], {type:'text/csv'}));
-  a.download = 'samvaad_session.csv'; a.click();
-};
-/* PDF = the browser's own "Save as PDF" on a print-styled page: it shapes Indic scripts correctly,
-   which PDF libraries without a complex-script shaper (e.g. plain reportlab) get wrong. */
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], {type:'text/csv'})); a.download = 'samvaad_session.csv'; a.click(); };
+/* PDF via the browser's print engine: it shapes Indic scripts correctly (plain PDF libraries break conjuncts). */
 function exportPDF(title, entries){
-  if (!entries.length) return alert('Nothing to export yet.');
-  const w = window.open('', '_blank');
-  const ms = entries.map(e => e.latency).filter(x => typeof x === 'number').sort((a, b) => a - b);
-  const med = ms.length ? ms[Math.floor(ms.length / 2)] : '–';
+  if (!entries.length) return toast('Nothing to export yet.');
+  const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups for this page to export the PDF.', true);
+  const ms = entries.map(e => e.latency).filter(x => typeof x === 'number').sort((a, b) => a - b), med = ms.length ? ms[Math.floor(ms.length / 2)] : '–';
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-    body{font:12px/1.45 "Segoe UI",Nirmala UI,system-ui,sans-serif;color:#111;margin:24px} h1{font-size:18px;margin:0}
+    body{font:12px/1.45 "Segoe UI","Nirmala UI",system-ui,sans-serif;color:#111;margin:24px} h1{font-size:18px;margin:0}
     .meta{color:#555;margin:4px 0 14px} table{border-collapse:collapse;width:100%} th,td{border:1px solid #bbb;padding:6px;vertical-align:top;text-align:left}
-    th{background:#f0f0f0} .r{color:#555;font-style:italic;font-size:11px} td.n{white-space:nowrap}
-    @page{margin:14mm}</style></head><body>
+    th{background:#f0f0f0} .r{color:#555;font-style:italic;font-size:11px} td.n{white-space:nowrap} @page{margin:14mm}</style></head><body>
     <h1>${esc(title)}</h1><div class="meta">SAMVAAD · ${new Date().toLocaleString()} · ${entries.length} turns · median latency ${med} ms</div>
     <table><tr><th>Time</th><th>Speaker / languages</th><th>Original</th><th>Translation</th><th>Latency</th></tr>
-    ${entries.map(e => `<tr><td class="n">${esc(e.time)}</td><td>${esc(e.who)}</td>
-      <td dir="auto">${esc(e.src)}${e.src_roman ? `<div class="r">${esc(e.src_roman)}</div>` : ''}</td>
-      <td dir="auto">${esc(e.tgt)}${e.tgt_roman ? `<div class="r">${esc(e.tgt_roman)}</div>` : ''}</td>
-      <td class="n">${e.latency != null ? e.latency + ' ms' : ''}</td></tr>`).join('')}</table>
+    ${entries.map(e => `<tr><td class="n">${esc(e.time)}</td><td>${esc(e.who)}</td><td dir="auto">${esc(e.src)}${e.src_roman ? `<div class="r">${esc(e.src_roman)}</div>` : ''}</td>
+      <td dir="auto">${esc(e.tgt)}${e.tgt_roman ? `<div class="r">${esc(e.tgt_roman)}</div>` : ''}</td><td class="n">${e.latency != null ? e.latency + ' ms' : ''}</td></tr>`).join('')}</table>
     <script>setTimeout(()=>print(),400)<\/script></body></html>`);
   w.document.close();
 }
-$('pdf').onclick = () => exportPDF('SAMVAAD translation transcript', Object.values(rows).map(r => ({time:r.time,
-  who:`${name(r.src)} → ${r.tgt.split('|').map(name).join(', ')}`, src:r.src_text, src_roman:r.src_roman,
-  tgt:r.tgt_text, tgt_roman:r.tgt_roman, latency:r.e2e_ms ?? r.total_ms})));
+$('pdf').onclick = () => exportPDF('SAMVAAD translation transcript', Object.values(rows).map(r => ({time:r.time, who:`${lname(r.src)} → ${r.tgt.split('|').map(lname).join(', ')}`,
+  src:r.src_text, src_roman:r.src_roman, tgt:r.tgt_text, tgt_roman:r.tgt_roman, latency:r.e2e_ms ?? r.total_ms})));
 
-// ---------------- sign animation player ----------------
-const POSE = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[15,17],[15,19],[15,21],[17,19],[16,18],[16,20],[16,22],[18,20],
-              [0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10]];
+// ---------------- sign animation ----------------
+const POSE = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[15,17],[15,19],[15,21],[17,19],[16,18],[16,20],[16,22],[18,20],[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10]];
 const HAND = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 class SignPlayer {
-  constructor(canvas, cap){ this.cv = canvas; this.g = canvas.getContext('2d'); this.cap = cap; this.q = []; this.busy = false; this.blank(''); }
-  blank(msg){ const g = this.g; g.fillStyle = '#0b0e1c'; g.fillRect(0, 0, this.cv.width, this.cv.height);
-    if (msg){ g.fillStyle = '#8a93b8'; g.font = '16px system-ui'; g.textAlign = 'center'; g.fillText(msg, this.cv.width/2, this.cv.height/2); } }
+  constructor(cv, cap){ this.cv = cv; this.g = cv.getContext('2d'); this.cap = cap; this.q = []; this.busy = false; this.card('', 'Signs appear here'); }
+  card(word, note){ const g = this.g, W = this.cv.width, H = this.cv.height; g.fillStyle = '#080a16'; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.fillStyle = '#eef0fa'; g.font = `600 ${Math.round(W / 14)}px Segoe UI, system-ui`; if (word) g.fillText(word, W/2, H/2);
+    g.fillStyle = '#8f97bf'; g.font = `${Math.round(W / 34)}px Segoe UI, system-ui`; g.fillText(note || '', W/2, H/2 + (word ? W/18 : 0)); }
   draw(f){
     const g = this.g, W = this.cv.width, H = this.cv.height, P = i => f[i] && [f[i][0] * W, f[i][1] * H];
-    this.blank('');
-    const line = (a, b, col, w) => { const p = P(a), q = P(b); if (!p || !q) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); };
-    POSE.forEach(([a, b]) => line(a, b, '#5b8def', 4));
+    g.fillStyle = '#080a16'; g.fillRect(0, 0, W, H);
+    const line = (a, b, col, w) => { const p = P(a), q = P(b); if (!p || !q) return; g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); };
+    POSE.forEach(([a, b]) => line(a, b, '#5b8def', W / 110));
     const nose = P(0), ls = P(11), rs = P(12);
-    if (nose && ls && rs){ const r = Math.hypot(ls[0]-rs[0], ls[1]-rs[1]) * 0.28; g.strokeStyle = '#5b8def'; g.lineWidth = 3; g.beginPath(); g.arc(nose[0], nose[1], r, 0, 7); g.stroke(); }
-    [[25, '#2bb38a'], [46, '#f5922b']].forEach(([o, col]) => { HAND.forEach(([a, b]) => line(o + a, o + b, col, 3));
-      for (let i = 0; i < 21; i++){ const p = P(o + i); if (p){ g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], 3.5, 0, 7); g.fill(); } } });
+    if (nose && ls && rs){ g.strokeStyle = '#5b8def'; g.lineWidth = W / 160; g.beginPath(); g.arc(nose[0], nose[1], Math.hypot(ls[0]-rs[0], ls[1]-rs[1]) * .28, 0, 7); g.stroke(); }
+    [[25, '#2bc48a'], [46, '#f5922b']].forEach(([o, col]) => { HAND.forEach(([a, b]) => line(o + a, o + b, col, W / 180));
+      for (let i = 0; i < 21; i++){ const p = P(o + i); if (p){ g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], W / 150, 0, 7); g.fill(); } } });
   }
   play(seq){ this.q.push(...seq); if (!this.busy) this.step(); }
   step(){
     if (!this.q.length){ this.busy = false; return; }
-    this.busy = true;
-    const s = this.q.shift();
+    this.busy = true; const s = this.q.shift();
     if (!s.frames || !s.frames.length){
-      this.cap.innerHTML = `${esc(s.word)}<small>${s.label ? 'sign not recorded yet' : 'not in the sign vocabulary'}</small>`;
-      this.blank(s.word); return setTimeout(() => this.step(), 700);
+      const note = s.label ? 'sign not recorded yet' : 'not in the sign vocabulary';
+      this.cap.innerHTML = `${esc(s.word)}<small>${note}</small>`; this.card(s.word, note); return setTimeout(() => this.step(), 800);
     }
     this.cap.innerHTML = `${esc(s.word)}<small>ISL sign “${esc(s.label)}”</small>`;
-    let i = 0; const tick = () => { if (i >= s.frames.length) return setTimeout(() => this.step(), 250); this.draw(s.frames[i++]); setTimeout(tick, 1000 / 12); };
-    tick();
+    let i = 0; const tick = () => { if (i >= s.frames.length) return setTimeout(() => this.step(), 250); this.draw(s.frames[i++]); setTimeout(tick, 1000 / 12); }; tick();
   }
 }
 const miniPlayer = new SignPlayer($('cvMini'), $('capMini')), bigPlayer = new SignPlayer($('cvBig'), $('capBig'));
-async function toSigns(text, lang){
-  return (await fetch('/api/to_signs', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text, lang})})).json();
-}
 async function signsFor(m){
-  // use English directly when we have it, to avoid an extra translation call
-  const out = (m.outputs || [m]).find(o => o.tgt === 'en');
-  const [text, lang] = m.src === 'en' ? [m.src_text, 'en'] : out ? [out.tgt_text, 'en'] : [m.src_text, m.src];
-  const r = await toSigns(text, lang); miniPlayer.play(r.signs || []);
+  const en = (m.outputs || [m]).find(o => o.tgt === 'en');
+  const [text, lang] = m.src === 'en' ? [m.src_text, 'en'] : en ? [en.tgt_text, 'en'] : [m.src_text, m.src];
+  const r = await api('/api/to_signs', {text, lang}); miniPlayer.play(r.signs || []);
 }
-$('s2sGo').onclick = async () => {
-  const t = $('s2sText').value.trim(); if (!t) return;
-  const r = await toSigns(t, $('s2sLang').value);
-  $('s2sInfo').innerHTML = r.error ? `<span style="color:var(--bad)">${esc(r.error)}</span>` :
-    `English: “${esc(r.english)}” · ${r.matched} of ${r.signs.length} words are signs in the vocabulary, ${r.animated} recorded`;
-  bigPlayer.play(r.signs || []);
-};
-$('s2sText').addEventListener('keydown', e => { if (e.key === 'Enter') $('s2sGo').click(); });
+$('s2sGo').onclick = async () => { const t = $('s2sText').value.trim(); if (!t) return;
+  const r = await api('/api/to_signs', {text:t, lang:$('s2sLang').value});
+  $('s2sInfo').innerHTML = r.error ? `<span style="color:var(--bad)">${esc(r.error)}</span>`
+    : `English: “${esc(r.english)}” · ${r.matched} of ${r.signs.length} words are in the sign vocabulary · ${r.animated} recorded`;
+  bigPlayer.play(r.signs || []); };
+$('s2sText').onkeydown = e => { if (e.key === 'Enter') $('s2sGo').click(); };
+
+// ---------------- sign library + recorder ----------------
+let recWord = null, camStream = null;
 async function loadLibrary(){
-  const s = await (await fetch('/api/signlib')).json();
-  $('libCount').textContent = `${s.recorded} of ${s.total} recorded`;
-  $('lib').innerHTML = s.labels.map(l => `<span class="chip ${l.count ? 'rec' : ''}" data-l="${l.label}">${l.label}</span>`).join('');
+  const s = await api('/api/signlib');
+  $('libCount').textContent = `${s.recorded} of ${s.total} words recorded`;
+  $('libBar').style.width = (100 * s.recorded / s.total) + '%';
+  $('lib').innerHTML = s.labels.map(l => `<span class="chip ${l.count ? 'rec' : ''} ${l.label === recWord ? 'sel' : ''}" data-l="${l.label}">${l.label}</span>`).join('');
   $('lib').querySelectorAll('.chip').forEach(c => c.onclick = async () => {
-    const r = await (await fetch('/api/sign_frames/' + c.dataset.l)).json();
-    bigPlayer.play([{word: r.label, label: r.label, frames: r.frames}]);
+    recWord = c.dataset.l; $('lib').querySelectorAll('.chip').forEach(x => x.classList.toggle('sel', x === c));
+    $('recWord').textContent = 'Selected: ' + recWord; $('recBtn').disabled = false; $('recMsg').textContent = '';
+    if (c.classList.contains('rec')) { const r = await api('/api/sign_frames/' + recWord); bigPlayer.play([{word:recWord, label:recWord, frames:r.frames}]); }
   });
 }
-$('libRefresh').onclick = loadLibrary;
+async function openCam(){
+  if (camStream) return true;
+  try { camStream = await navigator.mediaDevices.getUserMedia({video:{width:640, height:480}, audio:false}); }
+  catch (e) { toast('Camera blocked: allow it in the browser.', true); return false; }
+  $('cam').srcObject = camStream; $('cam').style.display = 'block'; $('camOff').style.display = ''; return true;
+}
+function closeCam(){ camStream && camStream.getTracks().forEach(t => t.stop()); camStream = null; $('cam').style.display = 'none'; $('camOff').style.display = 'none'; }
+$('camOff').onclick = closeCam;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+$('recBtn').onclick = async () => {
+  if (!recWord) return; if (!(await openCam())) return;
+  if (!SIGN.ok) return toast('Sign module is not running on the server.', true);
+  $('recBtn').disabled = true; $('recMsg').textContent = '';
+  for (const c of ['3', '2', '1']) { $('count').textContent = c; await sleep(700); }
+  $('count').textContent = '● sign now';
+  const chunks = [], mr = new MediaRecorder(camStream, {mimeType: MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : ''});
+  mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const stopped = new Promise(r => mr.onstop = r); mr.start(); await sleep(3000); mr.stop(); await stopped;
+  $('count').textContent = '';
+  await saveSign(new Blob(chunks, {type:'video/webm'}), 'sign.webm');
+  $('recBtn').disabled = false;
+};
+$('recFile').onchange = async () => { const f = $('recFile').files[0]; $('recFile').value = ''; if (!f) return;
+  if (!recWord) return toast('Select the word first.', true); await saveSign(f, f.name); };
+async function saveSign(blob, filename){
+  $('recMsg').innerHTML = '<span class="mut">Extracting keypoints…</span>';
+  try {
+    const fd = new FormData(); fd.append('video', blob, filename); fd.append('kind', 'words'); fd.append('lang', 'isl'); fd.append('mode', 'word'); fd.append('thr', '0');
+    const r = await (await fetch('/sign/api/video', {method:'POST', body:fd})).json();
+    if (r.error) throw new Error(r.error);
+    const ev = (r.events || [])[0]; if (!ev || !ev.id) throw new Error('No sign was found in the clip – keep both hands visible.');
+    const fd2 = new FormData(); fd2.append('id', ev.id); fd2.append('lang', 'isl'); fd2.append('word', recWord);
+    const s = await (await fetch('/sign/api/save_clip', {method:'POST', body:fd2})).json();
+    if (s.error) throw new Error(s.error);
+    const guess = ev.top && ev.top[0] ? ` (the model read it as “${ev.top[0].label}”)` : '';
+    $('recMsg').innerHTML = `<span style="color:var(--ok)">✓ Saved “${esc(recWord)}” – ${ev.frames} frames${esc(guess)}.</span>`;
+    toast('Sign saved for “' + recWord + '”');
+    await loadLibrary(); const fr = await api('/api/sign_frames/' + recWord); bigPlayer.play([{word:recWord, label:recWord, frames:fr.frames}]);
+  } catch (e) { $('recMsg').innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
+}
 
 // ---------------- conversation room ----------------
 $('rNew').onclick = () => { $('rCode').value = Array.from({length: 4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join(''); };
 $('rJoin').onclick = () => {
-  const code = ($('rCode').value || '').trim().toUpperCase(); if (!code) { $('rNew').click(); return $('rJoin').click(); }
-  roomWS = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/room');
-  roomWS.onopen = () => roomWS.send(JSON.stringify({cmd:'join', room:code, name:$('rName').value || 'Guest', lang:$('rLang').value, gender:$('rGender').value}));
+  if (!$('rCode').value.trim()) $('rNew').click();
+  const code = $('rCode').value.trim().toUpperCase();
+  roomWS = new WebSocket(wsURL('/ws/room'));
+  roomWS.onopen = () => roomWS.send(JSON.stringify({cmd:'join', room:code, name:$('rName').value.trim() || 'Guest', lang:$('rLang').value, gender:$('rGender').value}));
   roomWS.onmessage = e => onRoom(JSON.parse(e.data));
   roomWS.onclose = () => { $('roomLive').style.display = 'none'; $('roomJoin').style.display = ''; if (micFor === 'room') stopMic(); };
 };
 $('rLeave').onclick = () => roomWS && roomWS.close();
-$('rTyped').addEventListener('keydown', e => { if (e.key === 'Enter' && $('rTyped').value.trim() && roomWS) {
-  roomWS.send(JSON.stringify({cmd:'say', text:$('rTyped').value.trim()})); $('rTyped').value = ''; } });
+function roomSend(){ const t = $('rTyped').value.trim(); if (t && roomWS) { roomWS.send(JSON.stringify({cmd:'say', text:t})); $('rTyped').value = ''; } }
+$('rTyped').onkeydown = e => { if (e.key === 'Enter') roomSend(); }; $('rSend').onclick = roomSend;
+$('rCopy').onclick = () => navigator.clipboard.writeText($('rLink').textContent).then(() => toast('Link copied'), () => toast('Copy failed – select the link manually'));
 function onRoom(m){
   if (m.type === 'joined') {
     $('roomJoin').style.display = 'none'; $('roomLive').style.display = '';
-    const base = (NET.url && NET.lan) ? NET.url : location.origin, link = `${base}/?room=${m.room}`;
-    $('rTitle').textContent = 'Room ' + m.room; $('rLink').textContent = link;
-    $('rQr').src = '/api/qr?text=' + encodeURIComponent(link);
+    const base = NET.share ? NET.share.replace(/\/\?key=.*/, '') : location.origin, key = NET.share && NET.share.includes('?key=') ? NET.share.split('?key=')[1] : null;
+    const link = `${base}/?room=${m.room}${key ? '&key=' + key : ''}`;
+    $('rTitle').textContent = 'Room ' + m.room; $('rLink').textContent = link; $('rQr').src = '/api/qr?text=' + encodeURIComponent(link);
+    if (!NET.share) toast('Only this computer can reach this link. Start the server with --public to invite others.');
   } else if (m.type === 'room_state') {
     $('rMembers').innerHTML = m.members.map(x => `<span class="member">${esc(x.name)} · ${esc(x.lang_name)}</span>`).join('');
-  } else if (m.type === 'vad') { setStatus('processing speech…', 'speech');
+  } else if (m.type === 'vad') { status('Translating…', 'busy');
   } else if (m.type === 'room_msg') {
-    setStatus(micFor ? 'listening' : 'connected', 'on');
-    const b = document.createElement('div'); b.className = 'bubble' + (m.self ? ' me' : '');
+    status('Ready', 'on');
     const t = m.timings || {}, lat = t.total_ms ?? t.mt_ms;
-    b.innerHTML = `<div class="who">${esc(m.from)} · ${name(m.src_lang)}${m.typed ? ' · typed' : ''} · ${new Date(m.ts * 1000).toLocaleTimeString()}${lat != null ? ` · ${Math.round(lat)} ms` : ''}</div>
-      <div dir="auto" style="font-size:17px">${esc(m.text || '')}</div>${roman(m.roman)}
+    const b = document.createElement('div'); b.className = 'bubble' + (m.self ? ' me' : '');
+    b.innerHTML = `<div class="who">${esc(m.from)} · ${esc(lname(m.src_lang))}${m.typed ? ' · typed' : ''} · ${new Date(m.ts * 1000).toLocaleTimeString()}${lat != null ? ` · ${(lat/1000).toFixed(1)} s` : ''}</div>
+      <div class="txt" dir="auto">${esc(m.text || '')}</div>${roman(m.roman)}
       ${!m.self && m.src_lang !== m.lang ? `<div class="orig" dir="auto">original: ${esc(m.src_text)}</div>` : ''}
-      ${m.error ? `<div style="color:var(--bad)">${esc(m.error)}</div>` : ''}${m.out_error ? `<div style="color:var(--bad)">${esc(m.out_error)}</div>` : ''}`;
+      ${m.error ? `<div class="small" style="color:var(--bad)">${esc(m.error)}</div>` : ''}${m.out_error ? `<div class="small" style="color:var(--bad)">${esc(m.out_error)}</div>` : ''}`;
     $('rLog').prepend(b);
-    roomLog.push({time: new Date(m.ts * 1000).toLocaleTimeString(), who: `${m.from} (${name(m.src_lang)})`, src: m.src_text,
-                  src_roman: m.src_roman, tgt: m.self ? '' : m.text, tgt_roman: m.self ? '' : m.roman, latency: lat != null ? Math.round(lat) : null});
-    if (!m.self && m.audio_b64) enqueue({b64: m.audio_b64, mime: m.audio_mime});
+    roomLog.push({time:new Date(m.ts * 1000).toLocaleTimeString(), who:`${m.from} (${lname(m.src_lang)})`, src:m.src_text, src_roman:m.src_roman,
+                  tgt:m.self ? '' : m.text, tgt_roman:m.self ? '' : m.roman, latency:lat != null ? Math.round(lat) : null});
+    if (!m.self && m.audio_b64) enqueue({b64:m.audio_b64, mime:m.audio_mime});
   }
 }
 $('rPdf').onclick = () => exportPDF(`SAMVAAD conversation – ${$('rTitle').textContent}`, roomLog);
 
-// ---------------- results tab ----------------
+// ---------------- results ----------------
 async function loadStats(){
-  const s = await (await fetch('/api/stats')).json();
+  const s = await api('/api/stats');
   const k = (v, t) => `<div class="kpi"><b>${v ?? '–'}</b><span>${t}</span></div>`;
-  $('kpis').innerHTML = k(s.requests, 'requests served') + k(s.by_source.voice, 'voice') + k(s.by_source.text, 'typed') +
-    k(s.by_source.sign, 'from sign language') + k(s.by_source.room, 'room messages') + k(s.fallbacks, 'automatic fallbacks') + k(s.errors, 'errors') +
-    k(s.median_ms.asr_ms, 'median ASR ms') + k(s.median_ms.mt_ms, 'median MT ms') + k(s.median_ms.tts_ttfb_ms, 'median first TTS chunk ms') +
-    k(s.median_ms.first_audio_ms, 'median first-audio ms') + k(s.median_ms.e2e_ms, 'median end-to-end ms');
+  $('kpis').innerHTML = k(s.requests, 'requests served') + k(s.by_source.voice, 'spoken') + k(s.by_source.text, 'typed') + k(s.by_source.sign, 'from sign language') +
+    k(s.by_source.room, 'room messages') + k(s.fallbacks, 'automatic fallbacks') + k(s.errors, 'errors') + k(s.median_ms.asr_ms, 'median ASR ms') +
+    k(s.median_ms.mt_ms, 'median translation ms') + k(s.median_ms.tts_ttfb_ms, 'median first TTS chunk ms') + k(s.median_ms.first_audio_ms, 'median time to first audio ms');
   const P = Object.entries(s.pairs);
-  $('pairs').innerHTML = P.length ? '<tr><th>direction</th><th>requests</th><th>median latency (ms)</th></tr>' +
-    P.map(([p, v]) => `<tr><td>${p}</td><td>${v.n}</td><td>${v.median_ms}</td></tr>`).join('') : '';
-  $('figs').innerHTML = s.figures.length ? s.figures.map(f => `<figure style="margin:0"><img src="/figures/${f}" alt="${f}"><figcaption class="sub">${f}</figcaption></figure>`).join('')
-    : '<span class="sub">No figures yet – run the benchmarks and make_report.</span>';
+  $('pairs').innerHTML = P.length ? '<tr><th>Direction</th><th>Requests</th><th>Median latency (ms)</th></tr>' + P.map(([p, v]) => `<tr><td>${p}</td><td>${v.n}</td><td>${v.median_ms}</td></tr>`).join('') : '';
+  $('figs').innerHTML = s.figures.length ? s.figures.map(f => `<figure style="margin:0"><img src="/figures/${f}" alt="${f}"><figcaption class="small mut">${f}</figcaption></figure>`).join('')
+    : '<span class="small mut">No figures yet – run the benchmarks and make_report.</span>';
 }
 $('refresh').onclick = loadStats;
-init();
+init().catch(e => status('Server not reachable'));
 </script>
 </body>
 </html>

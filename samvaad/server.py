@@ -36,6 +36,7 @@ import config
 from config import LANGS, RESULTS
 from metrics import log_jsonl
 from pipeline import run_text, run_utterance
+import public
 import rooms
 import signlib
 from providers import CHOICES, get_mt, get_tts
@@ -47,6 +48,7 @@ REPO = HERE.parent
 WEB = HERE / "web"
 app = FastAPI(title="SAMVAAD")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(public.AccessKeyMiddleware)      # no-op unless an access key is set (--public)
 SIGN = {"ok": False, "error": None}
 
 
@@ -251,7 +253,7 @@ async def room_ws(sock: WebSocket):
     await rooms.handle(sock)
 
 
-NET = {"url": None, "lan": False}
+NET = {"url": None, "lan": False, "public": False, "share": None}
 
 
 def lan_ip() -> str:
@@ -269,7 +271,8 @@ def lan_ip() -> str:
 
 @app.get("/api/netinfo")
 async def netinfo():
-    return {"url": NET["url"], "lan": NET["lan"],
+    """share = the link others can open (public tunnel + key, or the LAN address); None = this laptop only."""
+    return {"url": NET["url"], "lan": NET["lan"], "public": NET["public"], "share": NET["share"],
             "rooms": {c: len(m) for c, m in rooms.ROOMS.items()}}
 
 
@@ -329,12 +332,28 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=None, help="default 8000, or 8443 with --lan")
     ap.add_argument("--lan", action="store_true",
                     help="serve HTTPS on the local network so phones can join (self-signed certificate)")
+    ap.add_argument("--public", action="store_true",
+                    help="share over the Internet through a free Cloudflare tunnel, protected by an access key")
     a = ap.parse_args()
     sign_state = "on" if SIGN["ok"] else "off"
-    if a.lan:
+    if a.public:
+        port, key = a.port or 8000, public.new_key()
+        NET.update(url=f"http://localhost:{port}", share=None, public=True)
+
+        def got_url(u):
+            NET.update(url=u, share=f"{u}/?key={key}")
+            print(f"\n  SAMVAAD is online:  {NET['share']}\n  Send this link to the others (keep it private: it "
+                  f"uses your API credits). This laptop: http://localhost:{port}/?key={key}\n", flush=True)
+        tunnel = public.start_tunnel(port, got_url)
+        print("starting Cloudflare tunnel ...", flush=True)
+        try:
+            uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+        finally:
+            tunnel.terminate()
+    elif a.lan:
         ip, port = lan_ip(), a.port or 8443
         crt, key = self_signed_cert(ip)
-        NET.update(url=f"https://{ip}:{port}", lan=True)
+        NET.update(url=f"https://{ip}:{port}", lan=True, share=f"https://{ip}:{port}")
         print(f"SAMVAAD on {NET['url']}  (phones on the same Wi-Fi; accept the certificate warning once)"
               f"  | this laptop: https://localhost:{port}  | sign language: {sign_state}")
         uvicorn.run(app, host="0.0.0.0", port=port, ssl_certfile=crt, ssl_keyfile=key, log_level="warning")
