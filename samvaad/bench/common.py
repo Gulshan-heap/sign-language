@@ -93,7 +93,9 @@ def split_pairs(s: str):
 
 
 def langs_arg(s: str):
-    ks = list(LANGS) if s == "all" else s.split(",")
+    """'all' = the 7 core languages, 'ext' = en + the extended languages, 'every' = all 11, or a comma list."""
+    from config import CORE, EXTENDED
+    ks = {"all": CORE, "ext": ["en"] + EXTENDED, "every": list(LANGS)}.get(s) or s.split(",")
     bad = [k for k in ks if k not in LANGS]
     if bad:
         raise SystemExit(f"unknown language(s) {bad}; choose from {list(LANGS)}")

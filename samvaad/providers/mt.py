@@ -1,6 +1,6 @@
 import config
 from config import LANGS
-from providers.base import MT, need_key, request
+from providers.base import MT, ProviderError, need_key, request
 
 
 class SarvamMT(MT):
@@ -23,6 +23,20 @@ class SarvamMayuraMT(SarvamMT):
     name = "sarvam-mayura"
     model = "mayura:v1"
     limit = 1000
+
+
+class MyMemoryMT(MT):
+    """MyMemory public API: no key, small free daily quota, lower quality. Last-resort fallback so the demo keeps
+    translating when the paid provider is down or out of credits."""
+    name = "mymemory"
+
+    async def translate(self, text, src, tgt):
+        r = await request("GET", "https://api.mymemory.translated.net/get",
+                          params={"q": text[:500], "langpair": f"{LANGS[src]['gtrans']}|{LANGS[tgt]['gtrans']}"})
+        j = r.json()
+        if str(j.get("responseStatus")) != "200":
+            raise ProviderError(f"MyMemory: {j.get('responseDetails')}")
+        return j["responseData"]["translatedText"].strip()
 
 
 class GoogleMT(MT):

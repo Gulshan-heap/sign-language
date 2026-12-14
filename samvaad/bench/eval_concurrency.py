@@ -36,6 +36,8 @@ async def main():
     a = ap.parse_args()
     store = Store("concurrency.jsonl")
     clipset = data.clips("en", a.per_session)
+    # warm-up: the first request pays DNS/TLS/connection setup and would inflate the 1-session baseline
+    await run_utterance(data.load_pcm(clipset[0]["path"]), "en", a.tgt, a.asr, a.mt, a.tts, speak=False)
     for n in [int(x) for x in a.sessions.split(",")]:
         rows = []
         await asyncio.gather(*[session(i, clipset, a, rows, n) for i in range(n)])

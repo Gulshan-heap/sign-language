@@ -1,0 +1,16 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+en 1003119935 asr=3098.2ms wer=0.0526
+en 1005224010 asr=1820.5ms wer=0.0476
+en 1016732458 asr=972.8ms wer=0.0
+gu 1002206903 asr=729.1ms wer=0.1154
+gu 1003398196 asr=1996.5ms wer=0.05
+gu 1005133283 asr=2658.1ms wer=0.0
+kn 1001048219 asr=2580.3ms wer=0.1875
+kn 1001951281 asr=1857.0ms wer=0.0
+kn 1003011044 asr=898.8ms wer=0.0
+ml 1001348775 asr=2464.7ms wer=0.2143
+ml 1010153786 asr=2937.5ms wer=0.0
+ml 1013467611 asr=3646.6ms wer=0.1429
+ur 1003218882 asr=2373.1ms wer=0.1364
+ur 1009549904 asr=1510.0ms wer=0.25
+ur 1012502101 asr=1099.9ms wer=0.1224

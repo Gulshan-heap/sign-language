@@ -138,14 +138,20 @@ def e6():
     df = load("noise.jsonl")
     if df is None:
         return
-    # ASR provider comparison on clean audio (same clips for every provider; retried calls excluded from latency)
-    cl = df[df["cond"] == "clean"]
-    if cl["asr"].nunique() > 1 or len(cl):
-        ok = cl[cl.get("retried", 0) == 0] if "retried" in cl else cl
+    # E2b: ASR provider comparison on the SAME clean clips. Sarvam from the clean-audio run; Groq from the complete
+    # pipeline run (its own clean re-run was cut short by the 100-requests/day free-tier limit).
+    cl = df[(df["cond"] == "clean") & (df["asr"] != "groq")][["lang", "asr", "clip", "wer", "cer", "asr_ms", "retried"]]
+    pl = load("pipeline.jsonl")
+    if pl is not None:
+        gq = pl[pl["asr"] == "groq"].drop_duplicates(["src", "clip"]).rename(columns={"src": "lang"})
+        cl = pd.concat([cl, gq[["lang", "asr", "clip", "wer", "cer", "asr_ms", "retried"]]])
+    if cl["asr"].nunique() > 1:
+        ok = cl[cl["retried"].fillna(0) == 0]
         g = cl.groupby(["lang", "asr"])
         cmp_ = pd.DataFrame({"clips": g.size(), "WER %": 100 * g["wer"].mean(), "CER %": 100 * g["cer"].mean(),
-                             "ASR p50 ms": ok.groupby(["lang", "asr"])["asr_ms"].median()})
-        section("E2b – ASR provider comparison on clean FLEURS audio", cmp_)
+                             "ASR p50 ms (no retries)": ok.groupby(["lang", "asr"])["asr_ms"].median()})
+        section("E2b – ASR provider comparison on the same clean FLEURS clips", cmp_,
+                "This comparison decides the ASR routing (config.ASR_ROUTE).")
         cmp_["WER %"].unstack("asr").plot(kind="bar", figsize=(8, 4))
         plt.ylabel("WER %")
         plt.title("E2b: ASR provider comparison (lower is better)")
@@ -153,7 +159,8 @@ def e6():
     order = ["clean", "snr20", "snr10", "snr5", "snr0", "phone"]
     t = df.groupby(["asr", "lang", "cond"])["wer"].mean().mul(100).unstack("cond")
     t = t[[c for c in order if c in t.columns]]
-    section("E6 – ASR word error rate (%) under noise and a telephone band-limit", t)
+    t = t[t.notna().sum(axis=1) > 1]                      # only (provider, language) pairs that were tested under noise
+    section("E6 – ASR word error rate (%) under white noise (SNR in dB) and a 300-3400 Hz telephone band", t)
     plt.figure(figsize=(7, 4))
     for (asr, lang), row in t.iterrows():
         r = row[[c for c in ["clean", "snr20", "snr10", "snr5", "snr0"] if c in row.index]]

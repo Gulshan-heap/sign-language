@@ -32,7 +32,10 @@ async def main():
     a = ap.parse_args()
     store, asr, tts = Store("tts.jsonl"), get_asr(a.asr), get_tts(a.tts)
     for lang in langs_arg(a.langs):
-        sents = [(r["id"], r["raw"]) for r in data.tsv(lang, "test")[:a.n]]
+        uniq = {}
+        for r in data.tsv(lang, "test"):          # FLEURS repeats a sentence once per speaker -> keep each once
+            uniq.setdefault(r["id"], r["raw"])
+        sents = list(uniq.items())[:a.n]
         for sid, text in sents:
             key = f"{a.tts}|{a.asr}|{lang}|{sid}"
             if store.has(key):

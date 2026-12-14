@@ -1,0 +1,38 @@
+=== E3 mt
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+10 sentences with references in all of ['en', 'hi', 'pa', 'bn', 'ta', 'te', 'mr']
+sarvam         en->hi: n=10 BLEU= 43.12 chrF++= 67.52 p50=888ms
+sarvam         en->pa: n=10 BLEU= 32.88 chrF++= 58.63 p50=915ms
+sarvam         en->bn: n=10 BLEU= 17.72 chrF++= 44.56 p50=754ms
+sarvam         en->ta: n=10 BLEU= 14.23 chrF++= 54.46 p50=720ms
+sarvam         en->te: n=10 BLEU= 33.94 chrF++= 60.81 p50=866ms
+sarvam         en->mr: n=10 BLEU= 20.21 chrF++= 52.03 p50=923ms
+sarvam         hi->en: n=10 BLEU= 34.14 chrF++= 59.78 p50=848ms
+sarvam         pa->en: n=10 BLEU= 32.43 chrF++= 57.43 p50=786ms
+sarvam         bn->en: n=10 BLEU= 27.58 chrF++= 52.08 p50=795ms
+sarvam         ta->en: n=10 BLEU= 31.44 chrF++= 52.87 p50=823ms
+sarvam         te->en: n=10 BLEU= 21.98 chrF++= 48.64 p50=748ms
+sarvam         mr->en: n=10 BLEU= 30.53 chrF++= 55.15 p50=691ms
+=== E4 tts roundtrip
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+en 1669 wer 0.1429 tts 2522.2 ms
+en 1949 wer 0.0 tts 2410.9 ms
+hi 1661 wer 0.087 tts 1983.0 ms
+hi 1881 wer 0.0435 tts 2713.1 ms
+pa 1749 wer 0.1667 tts 3221.0 ms
+pa 1705 wer 0.1111 tts 1673.9 ms
+pa 1774 wer 0.0476 tts 3916.4 ms
+bn 1958 wer 0.0 tts 2657.0 ms
+bn 1845 wer 0.1 tts 2134.7 ms
+bn 1892 wer 0.037 tts 2489.3 ms
+ta 1916 wer 0.087 tts 4925.9 ms
+ta 1808 wer 0.1538 tts 3509.8 ms
+te 1968 wer 0.16 tts 3593.7 ms
+mr 1702 wer 0.1875 tts 3020.4 ms
+mr 1956 wer 0.0 tts 1659.1 ms
+mr 1727 wer 0.1818 tts 2917.9 ms
+=== E9 concurrency
+ 1 sessions: 2/2 ok, median 3774.7 ms, retries 0
+ 3 sessions: 6/6 ok, median 3956.6 ms, retries 0
+ 5 sessions: 10/10 ok, median 8393.5 ms, retries 0
+=== ALL DONE

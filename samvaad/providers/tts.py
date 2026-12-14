@@ -41,11 +41,22 @@ class SarvamTTS(TTS):
 
 
 class AutoTTS(TTS):
-    """Edge-TTS where a voice exists, Sarvam Bulbul otherwise (Punjabi)."""
+    """Edge-TTS where a voice exists, Sarvam Bulbul otherwise (Punjabi); if the first one fails, the other is tried."""
     name = "auto"
 
     def __init__(self):
         self.edge, self.sarvam = EdgeTTS(), SarvamTTS()
 
     async def synth(self, text, lang):
-        return await (self.edge if LANGS[lang]["edge"] else self.sarvam).synth(text, lang)
+        from providers.chain import note
+        order = [self.edge, self.sarvam] if LANGS[lang]["edge"] else [self.sarvam]
+        if LANGS[lang]["edge"] and LANGS[lang]["speaker"] is None:
+            order = [self.edge]                            # e.g. Urdu: no Bulbul voice
+        last = None
+        for p in order:
+            try:
+                return await p.synth(text, lang)
+            except Exception as e:
+                last = e
+                note({"stage": "tts", "failed": p.name, "error": f"{type(e).__name__}: {e}"[:160]})
+        raise last

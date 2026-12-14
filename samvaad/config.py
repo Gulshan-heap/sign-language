@@ -29,10 +29,29 @@ LANGS = {
                edge="te-IN-ShrutiNeural", speaker="priya"),
     "mr": dict(name="Marathi", whisper="mr", sarvam="mr-IN", gtrans="mr", flores="mar_Deva", fleurs="mr_in",
                edge="mr-IN-AarohiNeural", speaker="priya"),
+    # ---- extended languages (Edge voices exist; benchmarked on a smaller sample, see --langs ext) ----
+    "gu": dict(name="Gujarati", whisper="gu", sarvam="gu-IN", gtrans="gu", flores="guj_Gujr", fleurs="gu_in",
+               edge="gu-IN-DhwaniNeural", speaker="priya"),
+    "kn": dict(name="Kannada", whisper="kn", sarvam="kn-IN", gtrans="kn", flores="kan_Knda", fleurs="kn_in",
+               edge="kn-IN-SapnaNeural", speaker="priya"),
+    "ml": dict(name="Malayalam", whisper="ml", sarvam="ml-IN", gtrans="ml", flores="mal_Mlym", fleurs="ml_in",
+               edge="ml-IN-SobhanaNeural", speaker="priya"),
+    "ur": dict(name="Urdu", whisper="ur", sarvam="ur-IN", gtrans="ur", flores="urd_Arab", fleurs="ur_pk",
+               edge="ur-IN-GulNeural", speaker=None),   # Bulbul has no Urdu voice -> Edge only
 }
+CORE = ["en", "hi", "pa", "bn", "ta", "te", "mr"]       # the 7 languages of the main experiments
+EXTENDED = [k for k in LANGS if k not in CORE]          # gu, kn, ml, ur
 
-DEFAULT_ASR = os.getenv("SAMVAAD_ASR", "groq")       # groq | sarvam
-DEFAULT_MT = os.getenv("SAMVAAD_MT", "sarvam")       # sarvam | google
+# 'auto' = per-language routing + fallback (providers/chain.py); a named provider disables both (used by benchmarks)
+DEFAULT_ASR = os.getenv("SAMVAAD_ASR", "auto")       # auto | sarvam | groq
+DEFAULT_MT = os.getenv("SAMVAAD_MT", "auto")         # auto | sarvam | sarvam-mayura | google
+
+# ASR routing, chosen from experiment E2b (same 8 FLEURS clips per language, clean audio):
+#   Sarvam WER 4.5-17 % on every Indian language vs Groq Whisper 28-92 %; English: 5.2 % vs 4.5 % but ~6x faster
+#   (360 ms vs 2.3 s median). Groq stays as the fallback (free tier: 100 requests/day).
+ASR_ROUTE = {"*": ["sarvam", "groq"]}
+# translation fallback order (google is skipped automatically if GOOGLE_API_KEY is not set; mymemory needs no key)
+MT_ORDER = ["sarvam", "sarvam-mayura", "google", "mymemory"]
 DEFAULT_TTS = os.getenv("SAMVAAD_TTS", "auto")       # auto (edge, else sarvam) | edge | sarvam
 
 SAMPLE_RATE = 16000

@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SAMVAAD – Live Speech Translation</title>
+<title>SAMVAAD – Speech & Sign Translation</title>
 <style>
-  :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--fg:#e8ebf7;--mut:#8a93b8;--acc:#f5922b;--ok:#2bb38a;--bad:#e5534b;
+  :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--fg:#e8ebf7;--mut:#8a93b8;--acc:#f5922b;--ok:#2bb38a;--bad:#e5534b;--warn:#e0b341;
         --c-end:#6b74a8;--c-asr:#5b8def;--c-mt:#f5922b;--c-tts:#2bb38a}
   *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
-  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+  header{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
   h1{margin:0;font-size:20px} h1 b{color:var(--acc)} .sub{color:var(--mut);font-size:13px}
-  main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:14px}
+  nav{display:flex;gap:6px} nav button{background:transparent;border:1px solid transparent;color:var(--mut);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit}
+  nav button.on{background:#20264a;color:var(--fg);border-color:var(--line)}
+  main{max-width:1150px;margin:0 auto;padding:16px;display:grid;gap:14px}
+  .tab{display:none} .tab.on{display:grid;gap:14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
@@ -27,16 +30,33 @@
   .bar i{display:block;height:100%} .legend{font-size:12px;color:var(--mut);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap}
   .legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:currentColor}
   .badge{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--mut);margin-left:6px}
+  .badge.warn{border-color:var(--warn);color:var(--warn)}
   input[type=range]{accent-color:var(--acc)}
+  iframe{width:100%;height:1150px;border:1px solid var(--line);border-radius:12px;background:#000}
+  .arch{display:grid;gap:10px} .lane{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .box{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:#12162b;font-size:13px;min-width:110px;text-align:center}
+  .box small{display:block;color:var(--mut);font-size:11px} .arrow{color:var(--mut)}
+  .box.speech{border-color:var(--c-asr)} .box.sign{border-color:#8b6cf0} .box.shared{border-color:var(--acc)}
+  table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+  th{color:var(--mut);font-weight:500} .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .kpi{background:#12162b;border:1px solid var(--line);border-radius:10px;padding:10px} .kpi b{font-size:22px;display:block}
+  .kpi span{color:var(--mut);font-size:12px} .figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .figs img{width:100%;border-radius:8px;background:#fff}
 </style>
 </head>
 <body>
 <header>
-  <h1><b>SAMVAAD</b> · live speech translation</h1>
-  <span class="sub">mic → VAD → ASR → translation → TTS, every stage timed</span>
+  <h1><b>SAMVAAD</b></h1>
+  <nav>
+    <button data-tab="speech" class="on">🎙 Speech translation</button>
+    <button data-tab="sign">🤟 Sign language → Speech</button>
+    <button data-tab="results">📊 Results &amp; architecture</button>
+  </nav>
   <span id="status"><span class="dot" id="dot"></span><span id="stxt">connecting…</span></span>
 </header>
 <main>
+<!-- ===================== SPEECH ===================== -->
+<section class="tab on" id="tab-speech">
   <section class="card">
     <div class="row">
       <label>I speak<select id="src"></select></label>
@@ -49,14 +69,14 @@
       <label>ASR<select id="asr"></select></label>
       <label>Translation<select id="mt"></select></label>
       <label>TTS<select id="tts"></select></label>
-      <label>End-of-speech silence: <span id="silv">600</span> ms<input type="range" id="sil" min="300" max="1500" step="100" value="600"></label>
+      <label>End-of-speech silence: <span id="silv">800</span> ms<input type="range" id="sil" min="300" max="1500" step="100" value="800"></label>
     </div>
+    <div class="sub" style="margin-top:6px">"auto" = best provider per language with automatic fallback · speech is streamed: playback starts at the first audio chunk</div>
   </section>
-
   <section class="card">
     <div class="row">
       <button id="mic" class="primary">🎙 Start microphone</button>
-      <input type="text" id="typed" placeholder="…or type text and press Enter" style="flex:1;min-width:220px">
+      <input type="text" id="typed" placeholder="…or type text and press Enter" style="flex:1;min-width:220px" dir="auto">
       <button id="exp">Export CSV</button>
       <button id="clr">Clear</button>
     </div>
@@ -65,20 +85,72 @@
       <span style="color:var(--c-mt)">translation</span><span style="color:var(--c-tts)">TTS</span>
     </div>
   </section>
-
   <section id="log"></section>
+</section>
+
+<!-- ===================== SIGN ===================== -->
+<section class="tab" id="tab-sign">
+  <section class="card">
+    <div class="sub">Sign in front of the camera (ISL: 51 words, ASL: 23 words + A–Z fingerspelling). The decoded sentence can be
+      translated and spoken in any SAMVAAD language: choose it next to <b>Speak</b>. Video is processed in memory and never stored.</div>
+    <div id="signOff" style="display:none;color:var(--bad);margin-top:8px"></div>
+  </section>
+  <iframe id="signFrame" title="Sign language recogniser" allow="camera; microphone; autoplay; clipboard-write"></iframe>
+</section>
+
+<!-- ===================== RESULTS ===================== -->
+<section class="tab" id="tab-results">
+  <section class="card arch">
+    <b>System architecture</b>
+    <div class="lane"><div class="box speech">Microphone<small>16 kHz PCM, WebSocket</small></div><span class="arrow">→</span>
+      <div class="box speech">Silero VAD<small>end-of-speech detection</small></div><span class="arrow">→</span>
+      <div class="box speech">ASR<small>Sarvam Saaras · Groq Whisper</small></div><span class="arrow">→</span>
+      <div class="box shared">Machine translation<small>Sarvam-Translate · Mayura</small></div><span class="arrow">→</span>
+      <div class="box shared">TTS (streamed)<small>Edge neural voices · Sarvam Bulbul</small></div><span class="arrow">→</span>
+      <div class="box shared">Speaker<small>11 languages</small></div></div>
+    <div class="lane"><div class="box sign">Camera<small>~12 fps JPEG</small></div><span class="arrow">→</span>
+      <div class="box sign">MediaPipe<small>hand + pose landmarks</small></div><span class="arrow">→</span>
+      <div class="box sign">Sign segmenter<small>hands in → hands out</small></div><span class="arrow">→</span>
+      <div class="box sign">Word transformer<small>ISL 51 / ASL 23 signs</small></div><span class="arrow">→</span>
+      <div class="box sign">Sentence builder<small>English text</small></div><span class="arrow">→ joins translation + TTS above</span></div>
+    <div class="sub">Reliability: per-language provider routing (chosen from benchmark E2b), automatic fallback on errors / exhausted
+      quota, in-order utterance queue, mic muted during playback (no echo loop). Every request is timed and logged.</div>
+  </section>
+  <section class="card">
+    <div class="row"><b>Live usage statistics</b><button id="refresh" style="margin-left:auto">Refresh</button></div>
+    <div class="kpis" id="kpis" style="margin-top:10px"></div>
+    <table id="pairs" style="margin-top:12px"></table>
+  </section>
+  <section class="card">
+    <b>Benchmark figures</b> <span class="sub">(generated by <code>python -m bench.make_report</code>)</span>
+    <div class="figs" id="figs" style="margin-top:10px"></div>
+  </section>
+</section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-let LANGS = {}, ws = null, ctx = null, stream = null, node = null, micOn = false;
-let muted = false, playing = 0, rows = [];
+let LANGS = {}, SIGN = {ok:false}, ws = null, ctx = null, stream = null, node = null, micOn = false;
+let muted = false, rows = {}, cards = {};
+
+// ---------------- tabs ----------------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'sign') openSign();
+  if (b.dataset.tab === 'results') loadStats();
+});
+function openSign(){
+  if (!SIGN.ok){ $('signOff').style.display = 'block'; $('signOff').textContent = 'Sign-language module is not running: ' + (SIGN.error || 'unknown error'); return; }
+  if (micOn) stopMic();                         // one device stream at a time keeps laptops responsive
+  if (!$('signFrame').src) $('signFrame').src = '/sign/';
+}
 
 function fill(sel, items, val){ sel.innerHTML = items.map(([v,t])=>`<option value="${v}">${t}</option>`).join(''); if(val) sel.value = val; }
 
 async function init(){
   const j = await (await fetch('/api/languages')).json();
-  LANGS = j.languages;
+  LANGS = j.languages; SIGN = j.sign || {ok:false};
   const L = Object.entries(LANGS).map(([k,v])=>[k, v.name]);
   fill($('src'), [['auto','Auto-detect'], ...L], 'en');
   fill($('tgt'), [...L, ['ALL','All languages (broadcast)']], 'hi');
@@ -94,8 +166,11 @@ function connect(){
   ws.onclose = () => { setStatus('disconnected – retrying', ''); setTimeout(connect, 1500); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'vad') { setStatus('processing speech…', 'speech'); }
-    if (m.type === 'result') { addResult(m); setStatus(micOn ? 'listening' : 'connected', 'on'); }
+    if (m.type === 'vad') setStatus('processing speech…', 'speech');
+    else if (m.type === 'result') { addResult(m); setStatus(micOn ? 'listening' : 'connected', 'on'); }
+    else if (m.type === 'audio_chunk') { const s = STREAMS[m.id]; if (s){ s.chunks.push(b64bytes(m.b64)); s.notify(); } }
+    else if (m.type === 'audio_full')  { const s = STREAMS[m.id]; if (s){ s.full = m; s.ended = true; s.notify(); } }
+    else if (m.type === 'audio_end')   { const s = STREAMS[m.id]; if (s){ s.ended = true; s.notify(); } finishCard(m); }
   };
 }
 function setStatus(t, cls){ $('stxt').textContent = t; $('dot').className = 'dot ' + cls; }
@@ -103,14 +178,14 @@ function setStatus(t, cls){ $('stxt').textContent = t; $('dot').className = 'dot
 function targets(){ const t = $('tgt').value; if (t !== 'ALL') return t; const s = $('src').value;
   return Object.keys(LANGS).filter(k => k !== s); }
 function cfg(){ return {cmd:'config', src:$('src').value, tgt:targets(), asr:$('asr').value, mt:$('mt').value,
-                        tts:$('tts').value, speak:$('speak').checked, min_silence_ms:+$('sil').value}; }
+                        tts:$('tts').value, speak:$('speak').checked, min_silence_ms:+$('sil').value, stream:true}; }
 function sendCfg(){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(cfg())); }
 ['src','tgt','asr','mt','tts','speak'].forEach(i => $(i).addEventListener('change', sendCfg));
 $('sil').addEventListener('input', () => { $('silv').textContent = $('sil').value; sendCfg(); });
 $('swap').onclick = () => { const s = $('src').value, t = $('tgt').value;
   if (s === 'auto' || t === 'ALL') return; $('src').value = t; $('tgt').value = s; sendCfg(); };
 
-// ---- microphone: AudioWorklet -> 16 kHz int16 -> WebSocket (muted while translated speech plays) ----
+// ---------------- microphone: AudioWorklet -> 16 kHz int16 -> WebSocket ----------------
 const WORKLET = `class P extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}
 registerProcessor('p',P)`;
 async function startMic(){
@@ -141,7 +216,7 @@ function stopMic(){ micOn = false; stream && stream.getTracks().forEach(t => t.s
   $('mic').textContent = '🎙 Start microphone'; $('mic').classList.remove('rec'); setStatus('connected', 'on'); }
 $('mic').onclick = () => micOn ? stopMic() : startMic().catch(e => alert('Microphone error: ' + e.message));
 
-// ---- typed text ----
+// ---------------- typed text ----------------
 $('typed').addEventListener('keydown', async e => {
   if (e.key !== 'Enter' || !$('typed').value.trim()) return;
   const text = $('typed').value.trim(); $('typed').value = '';
@@ -149,56 +224,110 @@ $('typed').addEventListener('keydown', async e => {
   for (const tgt of [].concat(targets())) {
     const r = await (await fetch('/api/translate_text', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({text, src, tgt, mt:$('mt').value, tts:$('tts').value, speak:$('speak').checked})})).json();
-    r.typed = true; addResult(r);
+    r.typed = true; r.id = 't' + Math.random().toString(36).slice(2, 8); addResult(r);
   }
 });
 
-// ---- results ----
+// ---------------- results ----------------
 function esc(s){ return (s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 function bar(t){
   const parts = [['endpoint_ms','--c-end'],['asr_ms','--c-asr'],['mt_ms','--c-mt'],['tts_ms','--c-tts']];
   const tot = parts.reduce((s,[k]) => s + (t[k]||0), 0) || 1;
+  const fa = t.first_audio_ms != null ? ` · <b style="color:var(--fg)">first audio ${t.first_audio_ms} ms</b>` : '';
   return `<div class="bar">${parts.map(([k,c]) => `<i style="width:${(t[k]||0)/tot*100}%;background:var(${c})"></i>`).join('')}</div>
    <div class="legend"><span style="color:var(--c-end)">wait ${t.endpoint_ms??0} ms</span><span style="color:var(--c-asr)">ASR ${t.asr_ms??'–'} ms</span>
-   <span style="color:var(--c-mt)">MT ${t.mt_ms??'–'} ms</span><span style="color:var(--c-tts)">TTS ${t.tts_ms??'–'} ms (first byte ${t.tts_ttfb_ms??'–'})</span>
-   <b style="color:var(--fg)">end-to-end ${t.e2e_ms ?? t.total_ms} ms</b></div>`;
+   <span style="color:var(--c-mt)">MT ${t.mt_ms??'–'} ms</span><span style="color:var(--c-tts)">TTS ${t.tts_ms??'…'} ms (first chunk ${t.tts_ttfb_ms??'…'})</span>
+   <span style="color:var(--fg)">end-to-end ${t.e2e_ms ?? t.total_ms ?? '…'} ms${fa}</span></div>`;
 }
+function fbBadges(fb){ return (fb||[]).map(f => `<span class="badge warn" title="${esc(f.error)}">⚠ ${f.stage}: ${f.failed} failed → fallback</span>`).join(''); }
 function name(c){ return LANGS[c] ? LANGS[c].name : c; }
 function addResult(m){
   const outs = m.outputs || [m];
   const card = document.createElement('div'); card.className = 'msg' + (m.error ? ' err' : '');
-  const t = m.timings || {};
+  const prov = m.asr_provider && m.asr === 'auto' ? `auto→${m.asr_provider}` : (m.asr || 'typed');
   card.innerHTML = `<div class="t">${new Date().toLocaleTimeString()} · ${name(m.src)} → ${outs.map(o => name(o.tgt)).join(', ')}
-      <span class="badge">${m.asr||'typed'}</span><span class="badge">${m.mt}</span><span class="badge">${m.tts}</span></div>
-    <div class="src">${esc(m.src_text)}</div>
-    ${outs.map(o => `<div class="tgt">${name(o.tgt)}: ${esc(o.tgt_text)}${o.error ? ` <span style="color:var(--bad)">(${esc(o.error)})</span>`:''}</div>`).join('')}
-    ${m.error ? `<div style="color:var(--bad)">${esc(m.error)}</div>` : ''}${bar(t)}`;
+      <span class="badge">${prov}</span><span class="badge">${m.mt}</span><span class="badge">${m.tts}</span>
+      ${m.streaming ? '<span class="badge">streamed</span>' : ''}<span class="fb">${fbBadges(m.fallbacks)}</span></div>
+    <div class="src" dir="auto">${esc(m.src_text)}</div>
+    ${outs.map(o => `<div class="tgt" dir="auto">${name(o.tgt)}: ${esc(o.tgt_text)}${o.error ? ` <span style="color:var(--bad)">(${esc(o.error)})</span>`:''}</div>`).join('')}
+    ${m.error ? `<div style="color:var(--bad)">${esc(m.error)}</div>` : ''}<div class="lat">${bar(m.timings || {})}</div>`;
   $('log').prepend(card);
-  rows.push({time:new Date().toISOString(), src:m.src, tgt:outs.map(o=>o.tgt).join('|'), src_text:m.src_text,
-    tgt_text:outs.map(o=>o.tgt_text).join(' | '), asr:m.asr||'', mt:m.mt, tts:m.tts, audio_s:m.audio_s||'', ...t});
-  outs.forEach(o => o.audio_b64 && enqueueAudio(o.audio_b64, o.audio_mime));
+  cards[m.id] = card;
+  rows[m.id] = {time:new Date().toISOString(), src:m.src, tgt:outs.map(o=>o.tgt).join('|'), src_text:m.src_text,
+    tgt_text:outs.map(o=>o.tgt_text).join(' | '), asr:prov, mt:m.mt, tts:m.tts, audio_s:m.audio_s||'',
+    fallbacks:(m.fallbacks||[]).length, ...(m.timings||{})};
+  if (m.streaming) { const s = {chunks:[], ended:false, notify(){}}; STREAMS[m.id] = s; enqueue({stream:s}); }
+  else outs.forEach(o => o.audio_b64 && enqueue({b64:o.audio_b64, mime:o.audio_mime}));
   if (!m.typed && !m.error && $('autoswap').checked && $('tgt').value !== 'ALL' && $('src').value !== 'auto') $('swap').click();
 }
-
-// ---- playback queue; mic is muted while it plays so the translation is not re-recognised ----
-const q = []; let busy = false;
-function enqueueAudio(b64, mime){ q.push([b64, mime]); if (!busy) next(); }
-function next(){
-  if (!q.length){ busy = false; setTimeout(() => { muted = false; ws && ws.readyState === 1 && ws.send(JSON.stringify({cmd:'reset'})); }, 350); return; }
-  busy = true; muted = true;
-  const [b, mime] = q.shift();
-  const a = new Audio('data:' + mime + ';base64,' + b);
-  a.onended = a.onerror = next; a.play().catch(next);
+function finishCard(m){
+  const card = cards[m.id]; if (!card) return;
+  card.querySelector('.lat').innerHTML = bar(m.timings || {});
+  card.querySelector('.fb').innerHTML = fbBadges(m.fallbacks);
+  Object.assign(rows[m.id], m.timings || {}, {fallbacks:(m.fallbacks||[]).length});
 }
 
-$('clr').onclick = () => { $('log').innerHTML = ''; rows = []; };
+// ---------------- playback queue (mic muted while playing, so translations are not re-recognised) ----------------
+const STREAMS = {}, Q = []; let busy = false;
+function b64bytes(b){ const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function enqueue(item){ Q.push(item); if (!busy) next(); }
+function next(){
+  if (!Q.length){ busy = false; setTimeout(() => { if (busy) return; muted = false; ws && ws.readyState === 1 && ws.send(JSON.stringify({cmd:'reset'})); }, 350); return; }
+  busy = true; muted = true;
+  const it = Q.shift();
+  it.stream ? playStream(it.stream, next) : playUrl('data:' + it.mime + ';base64,' + it.b64, next);
+}
+function playUrl(url, done){ const a = new Audio(url); let fin = false; const f = () => { if (!fin){ fin = true; done(); } };
+  a.onended = a.onerror = f; a.play().catch(f); }
+function playStream(s, done){
+  let fin = false; const finish = () => { if (!fin){ fin = true; clearTimeout(guard); done(); } };
+  const guard = setTimeout(finish, 60000);
+  const whenEnded = cb => { if (s.ended) cb(); else s.notify = () => { if (s.ended) cb(); }; };
+  if (!(window.MediaSource && MediaSource.isTypeSupported('audio/mpeg'))) {   // no streaming support: play the whole clip
+    return whenEnded(() => s.full ? playUrl('data:' + s.full.audio_mime + ';base64,' + s.full.audio_b64, finish)
+                               : (s.chunks.length ? playUrl(URL.createObjectURL(new Blob(s.chunks, {type:'audio/mpeg'})), finish) : finish()));
+  }
+  const ms = new MediaSource(), a = new Audio(); let sb = null, i = 0, started = false;
+  a.src = URL.createObjectURL(ms); a.onended = finish; a.onerror = finish;
+  const pump = () => {
+    if (fin || !sb) return;
+    if (s.full) { a.pause(); fin = true; clearTimeout(guard); return playUrl('data:' + s.full.audio_mime + ';base64,' + s.full.audio_b64, done); }
+    if (s.ended && !s.chunks.length) return finish();
+    if (sb.updating) return;
+    if (i < s.chunks.length) { sb.appendBuffer(s.chunks[i++]); return; }
+    if (s.ended && ms.readyState === 'open') { try { ms.endOfStream(); } catch (e) {} }
+  };
+  ms.addEventListener('sourceopen', () => {
+    sb = ms.addSourceBuffer('audio/mpeg');
+    sb.addEventListener('updateend', () => { if (!started) { started = true; a.play().catch(finish); } pump(); });
+    s.notify = pump; pump();
+  });
+}
+
+$('clr').onclick = () => { $('log').innerHTML = ''; for (const k in rows) delete rows[k]; };
 $('exp').onclick = () => {
-  if (!rows.length) return;
-  const keys = [...new Set(rows.flatMap(Object.keys))];
-  const csv = [keys.join(','), ...rows.map(r => keys.map(k => JSON.stringify(r[k] ?? '')).join(','))].join('\n');
+  const R = Object.values(rows); if (!R.length) return;
+  const keys = [...new Set(R.flatMap(Object.keys))];
+  const csv = [keys.join(','), ...R.map(r => keys.map(k => JSON.stringify(r[k] ?? '')).join(','))].join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv], {type:'text/csv'}));
   a.download = 'samvaad_session.csv'; a.click();
 };
+
+// ---------------- results tab ----------------
+async function loadStats(){
+  const s = await (await fetch('/api/stats')).json();
+  const k = (v, t) => `<div class="kpi"><b>${v ?? '–'}</b><span>${t}</span></div>`;
+  $('kpis').innerHTML = k(s.requests, 'requests served') + k(s.by_source.voice, 'voice') + k(s.by_source.text, 'typed') +
+    k(s.by_source.sign, 'from sign language') + k(s.fallbacks, 'automatic fallbacks') + k(s.errors, 'errors') +
+    k(s.median_ms.asr_ms, 'median ASR ms') + k(s.median_ms.mt_ms, 'median MT ms') + k(s.median_ms.tts_ttfb_ms, 'median first TTS chunk ms') +
+    k(s.median_ms.first_audio_ms, 'median first-audio ms') + k(s.median_ms.e2e_ms, 'median end-to-end ms');
+  const P = Object.entries(s.pairs);
+  $('pairs').innerHTML = P.length ? '<tr><th>direction</th><th>requests</th><th>median latency (ms)</th></tr>' +
+    P.map(([p, v]) => `<tr><td>${p}</td><td>${v.n}</td><td>${v.median_ms}</td></tr>`).join('') : '';
+  $('figs').innerHTML = s.figures.length ? s.figures.map(f => `<figure style="margin:0"><img src="/figures/${f}" alt="${f}"><figcaption class="sub">${f}</figcaption></figure>`).join('')
+    : '<span class="sub">No figures yet – run the benchmarks and make_report.</span>';
+}
+$('refresh').onclick = loadStats;
 init();
 </script>
 </body>

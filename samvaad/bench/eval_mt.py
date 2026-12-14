@@ -20,7 +20,7 @@ EXTRA = [("hi", "pa"), ("hi", "bn"), ("hi", "ta"), ("bn", "hi"), ("ta", "te"), (
 
 def common_ids(langs, n):
     """First n FLORES sentence ids that have a reference in every requested language."""
-    ids = [r["id"] for r in data.tsv("en", "test")]
+    ids = list(dict.fromkeys(r["id"] for r in data.tsv("en", "test")))   # FLEURS repeats a sentence once per speaker
     out = []
     for i in ids:
         if all(data.reference(l, i) for l in langs):

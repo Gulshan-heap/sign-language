@@ -1,18 +1,24 @@
-# SAMVAAD online speech-translation pipeline (separate from the root Render requirements.txt)
+# SAMVAAD (separate from the root requirements.txt, which is the Render deploy file of the sign-language app)
+# server + pipeline
 fastapi
 uvicorn[standard]
 websockets
 httpx
 python-dotenv
 numpy
-onnxruntime
+onnxruntime          # Silero VAD
 edge-tts
-deep-translator
 soundfile
-# benchmarking
+# sign-language module (repo's slr/ + web/live.py, mounted at /sign)
+mediapipe==0.10.21   # 0.10.14 has no wheel for this platform any more; landmarks verified identical to 0.10.14
+opencv-python-headless
+flask
+a2wsgi
+# benchmarking + report
 jiwer
 sacrebleu
 matplotlib
-pandas
-datasets
+pandas<3             # mediapipe 0.10.21 pins numpy<2, pandas 3 needs numpy>=2
 tabulate
+huggingface_hub
+pytest

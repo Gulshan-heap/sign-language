@@ -1,0 +1,92 @@
+=== E6 noise sarvam
+en 10031199 snr20 wer 0.0526
+en 10031199 snr10 wer 0.0526
+en 10031199 snr5 wer 0.0526
+en 10031199 snr0 wer 0.1579
+en 10031199 phone wer 0.0526
+en 10052240 snr20 wer 0.0476
+en 10052240 snr10 wer 0.0952
+en 10052240 snr5 wer 0.0952
+en 10052240 snr0 wer 0.5714
+en 10052240 phone wer 0.0476
+en 10167324 snr20 wer 0.0303
+en 10167324 snr10 wer 0.0303
+en 10167324 snr5 wer 0.0303
+en 10167324 snr0 wer 0.1515
+en 10167324 phone wer 0.0303
+en 10197164 snr20 wer 0.0667
+en 10197164 snr10 wer 0.0667
+en 10197164 snr5 wer 0.0667
+en 10197164 snr0 wer 0.0667
+en 10197164 phone wer 0.0667
+en 10233995 snr20 wer 0.0
+en 10233995 snr10 wer 0.0
+en 10233995 snr5 wer 0.125
+en 10233995 snr0 wer 0.6875
+en 10233995 phone wer 0.0
+hi 10011266 snr20 wer 0.0
+hi 10011266 snr10 wer 0.0
+hi 10011266 snr5 wer 0.0
+hi 10011266 snr0 wer 0.125
+hi 10011266 phone wer 0.0
+hi 10014385 snr20 wer 0.025
+hi 10014385 snr10 wer 0.025
+hi 10014385 snr5 wer 0.075
+hi 10014385 snr0 wer 0.075
+hi 10014385 phone wer 0.0
+hi 10027305 snr20 wer 0.1667
+hi 10027305 snr10 wer 0.25
+hi 10027305 snr5 wer 0.25
+hi 10027305 snr0 wer 0.25
+hi 10027305 phone wer 0.1667
+hi 10069289 snr20 wer 0.0
+hi 10069289 snr10 wer 0.0
+hi 10069289 snr5 wer 0.0
+hi 10069289 snr0 wer 0.0
+hi 10069289 phone wer 0.0
+hi 10107687 snr20 wer 0.0385
+hi 10107687 snr10 wer 0.0385
+hi 10107687 snr5 wer 0.0385
+hi 10107687 snr0 wer 0.0769
+hi 10107687 phone wer 0.0385
+=== E3 mt
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+12 sentences with references in all of ['en', 'hi', 'pa', 'bn', 'ta', 'te', 'mr']
+sarvam         en->hi: n=6 BLEU= 44.58 chrF++= 71.34 p50=797ms
+sarvam         en->pa: n=6 BLEU= 42.90 chrF++= 64.73 p50=817ms
+sarvam         en->bn: n=6 BLEU= 25.66 chrF++= 51.54 p50=734ms
+sarvam         en->ta: n=6 BLEU= 11.64 chrF++= 54.90 p50=719ms
+sarvam         en->te: n=6 BLEU= 43.15 chrF++= 64.62 p50=755ms
+sarvam         en->mr: n=6 BLEU= 20.99 chrF++= 53.19 p50=714ms
+sarvam         hi->en: n=6 BLEU= 34.54 chrF++= 69.26 p50=658ms
+sarvam         pa->en: n=6 BLEU= 36.47 chrF++= 65.36 p50=744ms
+sarvam         bn->en: n=6 BLEU= 45.72 chrF++= 70.05 p50=652ms
+sarvam         ta->en: n=6 BLEU= 39.10 chrF++= 64.31 p50=660ms
+sarvam         te->en: n=6 BLEU= 25.59 chrF++= 54.82 p50=700ms
+sarvam         mr->en: n=6 BLEU= 32.32 chrF++= 64.28 p50=667ms
+=== E4 tts roundtrip
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+en 1980 wer 0.1765 tts 2954.2 ms
+en 1914 wer 0.125 tts 1291.1 ms
+en 1771 wer 0.0 tts 1920.8 ms
+hi 1839 wer 0.0833 tts 1526.6 ms
+hi 1926 wer 0.0667 tts 1437.8 ms
+hi 1859 wer 0.025 tts 4644.4 ms
+pa 1851 wer 0.1111 tts 2186.9 ms
+pa 1841 wer 0.1176 tts 2709.3 ms
+bn 1923 wer 0.0714 tts 2869.3 ms
+bn 1729 wer 0.0909 tts 5014.3 ms
+ta 1690 wer 0.0741 tts 4801.9 ms
+ta 1796 wer 0.0 tts 1926.5 ms
+ta 1681 wer 0.0333 tts 5203.5 ms
+te 1911 wer 0.0833 tts 3404.7 ms
+te 1937 wer 0.0667 tts 6030.9 ms
+te 1941 wer 0.0 tts 1839.2 ms
+te 1897 wer 0.0 tts 3152.8 ms
+mr 1689 wer 0.0 tts 4770.3 ms
+mr 1953 wer 0.3 tts 2165.4 ms
+=== E9 concurrency
+ 1 sessions: 2/2 ok, median 5547.5 ms, retries 0
+ 3 sessions: 6/6 ok, median 4044.6 ms, retries 0
+ 5 sessions: 10/10 ok, median 2910.0 ms, retries 0
+=== ALL DONE

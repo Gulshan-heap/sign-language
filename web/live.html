@@ -100,6 +100,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;paddi
    <select id="tl" title="Translate the sentence and speak it with the SAMVAAD server (python samvaad/server.py)">
     <option value="">browser voice (English)</option><option value="hi">Hindi</option><option value="pa">Punjabi</option>
     <option value="bn">Bengali</option><option value="ta">Tamil</option><option value="te">Telugu</option><option value="mr">Marathi</option>
+    <option value="gu">Gujarati</option><option value="kn">Kannada</option><option value="ml">Malayalam</option><option value="ur">Urdu</option>
    </select>
   </div>
   <div id="trans" class="mut" style="margin-top:6px"></div>
@@ -125,7 +126,7 @@ const pick=(k,l)=>(info[k]||{})[l]||[];
 
 /* ---------- setup ---------- */
 async function boot(){
-  try{info=await (await fetch("/api/info")).json();setStatus("models ready","ok")}catch(e){setStatus("server not reachable","bad")}
+  try{info=await (await fetch("api/info")).json();setStatus("models ready","ok")}catch(e){setStatus("server not reachable","bad")}
   // start on whichever model is available
   if(!pick("words","isl").length){ if(pick("words","asl").length)lang="asl"; else if(pick("letters","asl").length){kind="letters";lang="asl"} }
   render();
@@ -184,7 +185,7 @@ async function loop(id){
     if(manual&&kind=="words"){ if(holding&&!sentStart){cmd="start";sentStart=true} else if(!holding&&sentStart){cmd="stop";sentStart=false} }
     if(cmd)fd.append("cmd",cmd);
     let j;
-    try{const r=await fetch("/api/frame",{method:"POST",body:fd});j=await r.json();if(!r.ok){setBadge(j.error||"error","");await sleep(500);continue}}
+    try{const r=await fetch("api/frame",{method:"POST",body:fd});j=await r.json();if(!r.ok){setBadge(j.error||"error","");await sleep(500);continue}}
     catch(e){setBadge("server not reachable","");await sleep(800);continue}
     if(!running||id!=loopId)break;                              // camera was stopped while this frame was in flight
     handle(j);
@@ -216,7 +217,7 @@ async function uploadVideo(f){
   $("upMsg").textContent="Analysing “"+f.name+"” … this can take a little while.";setBadge("Analysing video…","signing");
   const fd=new FormData();fd.append("video",f,f.name);fd.append("kind",kind);fd.append("lang",lang);fd.append("thr",$("thr").value/100);fd.append("mode",$("upMode").value);
   try{
-    const r=await fetch("/api/video",{method:"POST",body:fd}),j=await r.json();
+    const r=await fetch("api/video",{method:"POST",body:fd}),j=await r.json();
     if(!r.ok){$("upMsg").innerHTML='<span class="bad">'+(j.error||"Upload failed (file too large?)")+'</span>';setBadge("Video not decoded","")}
     else{
       setBadge("Video decoded","ready");
@@ -268,7 +269,7 @@ function onWord(ev){
 }
 $("teachSave").onclick=async()=>{
   const fd=new FormData();fd.append("id",lastId);fd.append("lang",lang);fd.append("word",$("teachWord").value);
-  try{const r=await fetch("/api/save_clip",{method:"POST",body:fd}),j=await r.json();
+  try{const r=await fetch("api/save_clip",{method:"POST",body:fd}),j=await r.json();
     $("teachMsg").innerHTML=r.ok?`<span class="ok">Saved: ${j.count} for “${$("teachWord").value}”, ${j.total} in total</span>`:`<span class="bad">${j.error}</span>`}
   catch(e){$("teachMsg").innerHTML='<span class="bad">Could not save.</span>'}
 };
@@ -285,12 +286,17 @@ $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(text);$("cop
 function say(t){if(!t||!("speechSynthesis" in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}
 /* Speak via SAMVAAD: translate the (English) sentence into the chosen language and play cloud TTS.
    Falls back to the browser voice if the SAMVAAD server (samvaad/server.py, default port 8000) is not running. */
-const SAMVAAD=localStorage.getItem("samvaad_url")||"http://localhost:8000";
+/* Inside SAMVAAD (served at /sign/) the translation API is on the same origin; standalone it is on port 8000. */
+const SAMVAAD=localStorage.getItem("samvaad_url")||(location.pathname.startsWith("/sign")?"":"http://localhost:8000");
+/* Model labels are joined words ("thankyou", "trainticket"); turn them into plain English before translation. */
+const PHRASE={biglarge:"big",goodmorning:"good morning",smalllittle:"small",storeorshop:"shop",thankyou:"thank you",
+  trainticket:"train ticket",tshirt:"T-shirt",youplural:"you all",cellphone:"cell phone",i:"I"};
+const toEnglish=s=>s.split(/\s+/).map(w=>PHRASE[w.toLowerCase()]||w).join(" ");
 async function sayTranslated(){
   const t=text.trim(),tl=$("tl").value;if(!t)return;
   try{
     const r=await(await fetch(SAMVAAD+"/api/translate_text",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({text:t,src:"en",tgt:tl})})).json();
+      body:JSON.stringify({text:toEnglish(t),src:"en",tgt:tl,source:"sign"})})).json();
     if(r.error)throw new Error(r.error);
     $("trans").textContent=r.tgt_text+"  ("+(r.timings.total_ms||"?")+" ms)";
     if(r.audio_b64)new Audio("data:"+r.audio_mime+";base64,"+r.audio_b64).play();
