@@ -58,13 +58,20 @@ def e1_e2_e5():
         df[c] = pd.to_numeric(df[c], errors="coerce")
     df["e2e_ms"] = df["asr_ms"] + df["mt_ms"].fillna(0) + df["tts_ms"].fillna(0)
     df["pair"] = pair(df)
-    g = df.groupby(["tag", "pair"])
+    # Rows where a provider answered 429/5xx and the client slept in backoff measure the rate limit, not the
+    # service latency -> excluded from latency statistics (accuracy metrics still use every row).
+    lat = df[df["retried"].fillna(0) == 0]
+    g = lat.groupby(["tag", "pair"])
     t = pd.DataFrame({"n": g.size(), "ASR p50": g["asr_ms"].median(), "MT p50": g["mt_ms"].median(),
                       "TTS p50": g["tts_ms"].median(), "E2E p50": g["e2e_ms"].median(),
-                      "E2E p95": g["e2e_ms"].apply(lambda x: p(x, .95)),
-                      "retried%": g["retried"].apply(lambda x: 100 * (x > 0).mean())})
+                      "E2E p95": g["e2e_ms"].apply(lambda x: p(x, .95))})
+    tot = df.groupby(["tag", "pair"]).size()
+    t = t.reindex(tot.index)
+    t["excluded (retried)"] = (tot - t["n"].fillna(0)).astype(int)
+    t["n"] = t["n"].fillna(0).astype(int)
     section("E1 – Latency per stage (ms) – excludes the VAD end-of-speech wait", t,
-            "ASR time is the time for one cloud call on the whole utterance (not streaming).")
+            "ASR time is the time for one cloud call on the whole utterance (not streaming). Requests that hit a "
+            "rate limit and were retried are excluded (last column); NaN = every request in that group was retried.")
     first = t.index.get_level_values(0)[0]
     s = t.loc[first][["ASR p50", "MT p50", "TTS p50"]].fillna(0)
     s.plot(kind="bar", stacked=True, figsize=(9, 4.5), color=["#5b8def", "#f5922b", "#2bb38a"])
@@ -131,6 +138,18 @@ def e6():
     df = load("noise.jsonl")
     if df is None:
         return
+    # ASR provider comparison on clean audio (same clips for every provider; retried calls excluded from latency)
+    cl = df[df["cond"] == "clean"]
+    if cl["asr"].nunique() > 1 or len(cl):
+        ok = cl[cl.get("retried", 0) == 0] if "retried" in cl else cl
+        g = cl.groupby(["lang", "asr"])
+        cmp_ = pd.DataFrame({"clips": g.size(), "WER %": 100 * g["wer"].mean(), "CER %": 100 * g["cer"].mean(),
+                             "ASR p50 ms": ok.groupby(["lang", "asr"])["asr_ms"].median()})
+        section("E2b – ASR provider comparison on clean FLEURS audio", cmp_)
+        cmp_["WER %"].unstack("asr").plot(kind="bar", figsize=(8, 4))
+        plt.ylabel("WER %")
+        plt.title("E2b: ASR provider comparison (lower is better)")
+        savefig("e2b_asr_provider_comparison.png")
     order = ["clean", "snr20", "snr10", "snr5", "snr0", "phone"]
     t = df.groupby(["asr", "lang", "cond"])["wer"].mean().mul(100).unstack("cond")
     t = t[[c for c in order if c in t.columns]]

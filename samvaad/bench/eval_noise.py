@@ -12,7 +12,7 @@ from audio import add_noise, pcm16_to_wav, telephone_band
 from bench import data
 from bench.common import Store, Throttle, cer, langs_arg, wer
 from metrics import Stopwatch
-from providers import get_asr
+from providers import base, get_asr
 
 CONDITIONS = ["clean", "snr20", "snr10", "snr5", "snr0", "phone"]
 
@@ -40,7 +40,7 @@ async def main():
                 key = f"{a.asr}|{lang}|{clip['file']}|{cond}"
                 if store.has(key):
                     continue
-                sw = Stopwatch()
+                sw, r0 = Stopwatch(), base.RETRIES["n"]
                 try:
                     await Throttle.wait(a.asr)
                     with sw.stage("asr_ms"):
@@ -50,7 +50,8 @@ async def main():
                     continue
                 store.add(key, {"asr": a.asr, "lang": lang, "clip": clip["file"], "cond": cond,
                                 "snr": None if cond in ("clean", "phone") else float(cond[3:]),
-                                "asr_ms": sw.ms["asr_ms"], "ref": clip["ref"], "hyp": hyp,
+                                "asr_ms": sw.ms["asr_ms"], "retried": base.RETRIES["n"] - r0,
+                                "ref": clip["ref"], "hyp": hyp,
                                 "wer": wer(clip["ref"], hyp), "cer": cer(clip["ref"], hyp)})
                 print(lang, clip["file"][:8], cond, "wer", wer(clip["ref"], hyp))
 
