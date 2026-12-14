@@ -25,7 +25,8 @@ import numpy as np  # noqa: E402
 from slr.landmarks import MODELS, model_path, video_to_keypoints  # noqa: E402
 
 ZENODO = "https://zenodo.org/api/records/4010759"
-SPLIT_URL = "https://raw.githubusercontent.com/AI4Bharat/INCLUDE/master/train_test_paths/include50_{}.txt"
+# subset "include50" = INCLUDE-50 (~955 videos, 50 signs); "include" = full INCLUDE (~4,290 videos, 263 signs)
+SPLIT_URL = "https://raw.githubusercontent.com/AI4Bharat/INCLUDE/master/train_test_paths/{subset}_{split}.txt"
 
 
 def get(url, **kw):
@@ -45,11 +46,11 @@ def slug(label):
     return "".join(c for c in label if c.isalpha()).lower()
 
 
-def load_splits():
+def load_splits(subset="include50"):
     """-> {(class_folder, filename): split}"""
     out = {}
     for split in ("train", "val", "test"):
-        for line in get(SPLIT_URL.format(split)).text.splitlines():
+        for line in get(SPLIT_URL.format(subset=subset, split=split)).text.splitlines():
             parts = line.strip().split("/")
             if len(parts) >= 3:
                 out[(parts[-2], parts[-1])] = split
@@ -66,10 +67,14 @@ def out_path(out, split, member):
     return Path(out) / split / f"{slug(cls)}__{Path(fn).stem}.npz"
 
 
-def process_part(part, out, splits, stride, tmp_root):
+def process_part(part, out, splits, stride, tmp_root, deadline=None):
+    """deadline: wall-clock time (time.time()) after which no new video is started - lets a Kaggle run finish
+    (and train) before the session limit instead of being killed mid-extraction."""
     from remotezip import RemoteZip
     url = f"{ZENODO}/files/{part}/content"
     done = skipped = 0
+    if deadline and time.time() > deadline:
+        return part, 0, 0
     for attempt in range(4):
         try:
             zf = RemoteZip(url)
@@ -86,6 +91,9 @@ def process_part(part, out, splits, stride, tmp_root):
             if len(parts) >= 2 and (parts[-2], parts[-1]) in splits:
                 todo.append((name, splits[(parts[-2], parts[-1])]))
         for name, split in todo:
+            if deadline and time.time() > deadline:
+                print(f"[{part}] time budget reached - stopping (rerun to continue; finished files are kept)")
+                break
             dst = out_path(out, split, name)
             if dst.exists():
                 skipped += 1
@@ -112,18 +120,20 @@ def show_parts():
     print(f"{len(parts)} parts, {sum(s for _, s in parts) / 1e9:.1f} GB total (we won't download all of it)")
 
 
-def extract_include(out, parts=None, workers=8, stride=2, tmp=None):
-    """INCLUDE-50 videos -> keypoint .npz files in <out>/<split>/ (resumable). `parts` = zip names, default every part."""
+def extract_include(out, parts=None, workers=8, stride=2, tmp=None, subset="include50", max_hours=None):
+    """INCLUDE videos -> keypoint .npz files in <out>/<split>/ (resumable). `parts` = zip names, default every part.
+    subset: "include50" (50 signs) or "include" (all 263 signs). max_hours: stop starting new videos after this long."""
     for m in MODELS:
         model_path(m)                                # download the MediaPipe models once, before the workers start
-    splits = load_splits()
-    print(f"INCLUDE-50 split: {len(splits)} videos, {len({slug(k[0]) for k in splits})} classes")
+    splits = load_splits(subset)
+    print(f"{subset} split: {len(splits)} videos, {len({slug(k[0]) for k in splits})} classes")
     names = parts or [k for k, _ in list_parts()]
     Path(out).mkdir(parents=True, exist_ok=True)
     tmp_root = tmp or tempfile.gettempdir()
     t0 = time.time()
+    deadline = t0 + max_hours * 3600 if max_hours else None
     with ProcessPoolExecutor(workers) as ex:
-        futs = [ex.submit(process_part, p, out, splits, stride, tmp_root) for p in names]
+        futs = [ex.submit(process_part, p, out, splits, stride, tmp_root, deadline) for p in names]
         for f in as_completed(futs):
             part, done, skipped = f.result()
             print(f"[{time.time() - t0:6.0f}s] {part}: {done} new, {skipped} already done" if skipped >= 0
@@ -143,11 +153,14 @@ def main():
     ap.add_argument("--stride", type=int, default=2, help="keep every Nth frame (2 halves CPU time)")
     ap.add_argument("--tmp", default=None, help="scratch dir for the one-video-at-a-time download")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--subset", default="include50", choices=["include50", "include"],
+                    help="include50 = 50 signs (default); include = full INCLUDE, 263 signs")
+    ap.add_argument("--max-hours", type=float, default=None, help="stop starting new videos after this many hours")
     a = ap.parse_args()
     if a.list:
         show_parts()
     else:
-        extract_include(a.out, a.parts, a.workers, a.stride, a.tmp)
+        extract_include(a.out, a.parts, a.workers, a.stride, a.tmp, a.subset, a.max_hours)
 
 
 if __name__ == "__main__":

@@ -192,9 +192,157 @@ if (WORK / "models").exists():
 ])
 
 
+OVERNIGHT_ISL263 = nb([
+    ("markdown", "# Overnight: full INCLUDE (263 ISL signs) - extract keypoints + train, unattended\n"
+                 "**Setup (once):** inputs: add the `slr-code` dataset · Session options: **Accelerator = None (CPU)** - no GPU quota used; training takes <1 h on CPU - "
+                 "**Internet = On**.\n\n"
+                 "**Run:** top right **Save Version -> Save & Run All (Commit)**. It runs on Kaggle's servers, so you can close "
+                 "the browser and switch off the PC.\n\n"
+                 "**Morning:** open the notebook's latest version -> **Output** -> download `isl263_models.zip` (model + metrics) "
+                 "and `isl263_keypoints.zip` (keypoints, used to build the 263-sign animation library).\n\n"
+                 "Extraction stops starting new videos after `MAX_HOURS` so the run always reaches training before Kaggle's "
+                 "session limit (shown in the editor; about 9-12 h). Lower it if your limit is shorter."),
+    ("code", '''
+# --- find the project code wherever Kaggle mounted it, and copy it next to this notebook ---
+import json, os, shutil, sys, time, subprocess
+from pathlib import Path
+
+HERE = Path.cwd()
+if not (HERE / "slr").exists():
+    src = next((p.parent for p in Path("/kaggle/input").rglob("slr/landmarks.py")), None) if Path("/kaggle/input").exists() else None
+    if src is None:
+        raise SystemExit("slr-code not found: add the slr-code dataset as an input")
+    src = src.parent
+    for folder in ("slr", "scripts"):
+        shutil.copytree(src / folder, HERE / folder, dirs_exist_ok=True)
+ROOT, WORK = HERE, HERE / "work"
+sys.path.insert(0, str(ROOT)); os.environ["PYTHONPATH"] = str(ROOT)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "remotezip"], check=False)
+try:                                                # Kaggle's image normally ships MediaPipe; only install if missing
+    import mediapipe
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "mediapipe==0.10.21"], check=False)
+print("project:", ROOT, "| GPU:", __import__("torch").cuda.is_available())
+'''),
+    ("markdown", "## 1. Keypoints for all 263 signs (the long part)"),
+    ("code", '''
+MAX_HOURS = 8.0                                     # <- stop starting new videos after this; lower it for a shorter limit
+from scripts.include_extract import extract_include
+
+t0 = time.time()
+extract_include(WORK / "include_full", workers=8, stride=2, subset="include", max_hours=MAX_HOURS)
+counts = {s: len(list((WORK / "include_full" / s).glob("*.npz"))) for s in ("train", "val", "test")}
+print("extracted", counts, f"in {(time.time() - t0) / 3600:.1f} h")
+'''),
+    ("markdown", "## 2. Train the 263-sign model (~30-60 min on CPU, faster on GPU)"),
+    ("code", '''
+from scripts.train_words import train_words
+
+train_words(WORK / "include_full", WORK / "models" / "isl_words.pt", epochs=150, seeds=2)
+print(json.loads((WORK / "models" / "isl_words.json").read_text())["metrics"])
+'''),
+    ("markdown", "## 3. Package the outputs"),
+    ("code", '''
+print(shutil.make_archive(str(HERE / "isl263_models"), "zip", WORK, "models"))
+print(shutil.make_archive(str(HERE / "isl263_keypoints"), "zip", WORK, "include_full"))
+'''),
+])
+
+
+OVERNIGHT_ASL250 = nb([
+    ("markdown", "# Overnight: all 250 ASL signs (Google ISLR) - extract + train + animation library, unattended\n"
+                 "**Setup (once):** accept the rules at https://www.kaggle.com/competitions/asl-signs/rules · inputs: add the "
+                 "`slr-code` dataset **and** the competition **Google - Isolated Sign Language Recognition** "
+                 "(Add Input -> Competitions -> asl-signs; attach it, never download it) · Session options: "
+                 "**Accelerator = GPU T4** (about 1-2 h of the weekly GPU quota). Internet is not needed.\n\n"
+                 "**Run:** **Save Version -> Save & Run All (Commit)**, then you can switch off the PC.\n\n"
+                 "**Morning:** Output -> download `asl250_models.zip` (model + metrics) and `asl250_library.zip` "
+                 "(one clear recording per sign for the Speech -> Sign animations)."),
+    ("code", '''
+# --- find the project code (depth-limited: the competition input has ~94,000 files) ---
+import json, os, shutil, sys, time
+from pathlib import Path
+
+HERE = Path.cwd()
+if not (HERE / "slr").exists():
+    base = Path("/kaggle/input")
+    hits = [p for pat in ("*/slr/landmarks.py", "*/*/slr/landmarks.py", "*/*/*/slr/landmarks.py") for p in base.glob(pat)]
+    if not hits:
+        raise SystemExit("slr-code not found: add the slr-code dataset as an input")
+    src = hits[0].parent.parent
+    for folder in ("slr", "scripts"):
+        shutil.copytree(src / folder, HERE / folder, dirs_exist_ok=True)
+ROOT, WORK = HERE, HERE / "work"
+sys.path.insert(0, str(ROOT)); os.environ["PYTHONPATH"] = str(ROOT)
+
+hits = [p.parent for pat in ("*/train.csv", "*/*/train.csv", "*/*/*/train.csv") for p in Path("/kaggle/input").glob(pat)
+        if (p.parent / "train_landmark_files").exists()]
+if not hits:
+    raise SystemExit("asl-signs competition data not found: Add Input -> Competitions -> asl-signs (accept the rules first)")
+ASL_DATA = hits[0]
+print("code:", ROOT, "| data:", ASL_DATA, "| GPU:", __import__("torch").cuda.is_available())
+'''),
+    ("markdown", "## 1. Keypoints for all 250 signs (signer-independent train / val / test split)"),
+    ("code", '''
+import pandas as pd
+from scripts.asl_words import extract_words
+
+PER_SIGN = 150                                       # recordings per sign (the dataset has ~380); 150 keeps the run short
+SIGNS = sorted(pd.read_csv(ASL_DATA / "train.csv")["sign"].unique())
+print(len(SIGNS), "signs")
+t0 = time.time()
+extract_words(ASL_DATA, SIGNS, WORK / "asl_all", per_sign=PER_SIGN)
+print(f"extracted in {(time.time() - t0) / 60:.0f} min")
+'''),
+    ("markdown", "## 2. Train the 250-sign model"),
+    ("code", '''
+from scripts.train_words import train_words
+
+train_words(WORK / "asl_all", WORK / "models" / "asl_words.pt", epochs=60, seeds=1)
+print(json.loads((WORK / "models" / "asl_words.json").read_text())["metrics"])
+'''),
+    ("markdown", "## 3. Animation library: the clearest recording of every sign (keypoints only)"),
+    ("code", '''
+import numpy as np
+
+def hands(kp):
+    return np.isfinite(kp[:, 25:67, 0]).any(axis=1)
+
+def quality(kp):
+    if len(kp) < 6:
+        return 0.0
+    return float(hands(kp).mean() * 0.8 + np.isfinite(kp[:, 11:13, 0]).all(axis=1).mean() * 0.2)
+
+def trim(kp, pad=3):
+    m = np.flatnonzero(hands(kp))
+    return kp if not len(m) else kp[max(0, m[0] - pad): m[-1] + pad + 1]
+
+lib = WORK / "asl_library"
+lib.mkdir(parents=True, exist_ok=True)
+best = {}
+for p in sorted((WORK / "asl_all").glob("*/*.npz")):          # test + val + train, signer-independent anyway
+    label, seq = p.stem.split("__")
+    kp = trim(np.load(p)["kp"].astype(np.float32))
+    q = quality(kp)
+    if q > best.get(label, (0.0,))[0]:
+        best[label] = (q, kp, seq)
+for label, (q, kp, seq) in best.items():
+    if q >= 0.4:
+        np.savez_compressed(lib / f"{label}__gislr_{seq}.npz", kp=kp.astype(np.float16))
+print(len(list(lib.glob("*.npz"))), "signs in the animation library")
+'''),
+    ("markdown", "## 4. Package the outputs"),
+    ("code", '''
+print(shutil.make_archive(str(HERE / "asl250_models"), "zip", WORK, "models"))
+print(shutil.make_archive(str(HERE / "asl250_library"), "zip", WORK, "asl_library"))
+'''),
+])
+
+
 def main():
     (ROOT / "notebooks").mkdir(exist_ok=True)
-    for name, book in (("day1_setup_letters_include", DAY1), ("day2a_asl_words", DAY2_ASL), ("day2b_isl_words", DAY2_ISL)):
+    for name, book in (("day1_setup_letters_include", DAY1), ("day2a_asl_words", DAY2_ASL), ("day2b_isl_words", DAY2_ISL),
+                       ("overnight_isl263", OVERNIGHT_ISL263), ("overnight_asl250", OVERNIGHT_ASL250)):
         (ROOT / "notebooks" / f"{name}.ipynb").write_text(json.dumps(book, indent=1))
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
