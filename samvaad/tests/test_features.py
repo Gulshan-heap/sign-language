@@ -67,7 +67,7 @@ def test_frames_json_safe(fake_lib):
 def test_status_counts_and_sources(fake_lib):
     s = signlib.status("isl")
     src = {r["label"]: r["source"] for r in s["labels"]}
-    assert s["total"] == 51 and s["recorded"] == 3
+    assert s["total"] == len(signlib.labels("isl")) and s["recorded"] == 3
     assert src["hello"] == "recorded" and src["bird"] == "dataset" and src["dog"] is None
 
 

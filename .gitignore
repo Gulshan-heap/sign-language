@@ -13,3 +13,7 @@ samvaad/results/live_log.jsonl
 samvaad/certs/
 samvaad/bin/
 !samvaad/sign_library/**/*.npz
+
+# report images (charts, screenshots, logo)
+report/figures/
+report/assets/
